@@ -1,0 +1,269 @@
+
+import { useCallback, useEffect, useState } from "react";
+import { Link2, ArrowUpRight } from "lucide-react";
+import Sidebar from "../components/Sidebar";
+import "../styles/dashboard.css";
+
+export default function UploadPage() {
+  const [videoUrl, setVideoUrl] = useState("");
+  const [supportedLanguages, setSupportedLanguages] = useState({});
+  const [supportedLevels, setSupportedLevels] = useState({});
+  const [language, setLanguage] = useState("");
+  const [level, setLevel] = useState("");
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isRefreshingLibrary, setIsRefreshingLibrary] = useState(false);
+  const [videos, setVideos] = useState([]);
+  const [userName, setUserName] = useState("");
+
+  const refreshLibrary = useCallback(async () => {
+    setIsRefreshingLibrary(true);
+    try {
+      const response = await fetch("/api/library/", { credentials: "same-origin" });
+      if (!response.ok) throw new Error(`Failed to refresh library (${response.status}).`);
+
+      const data = await response.json();
+      if (!Array.isArray(data)) {
+        throw new Error("The server returned invalid video options.");
+      }
+
+      const libraryItems = data.flatMap((video) =>
+        (video.subtitles ?? []).map((subtitle) => ({
+          videoId: video.id,
+          subtitleId: subtitle.id,
+          title: video.title,
+          url: video.url,
+          language: subtitle.language,
+          level: subtitle.language_level,
+          status: subtitle.status,
+          progress: 0,
+        })),
+      );
+      setVideos(libraryItems);
+      setError("");
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : "Failed to fetch videos.");
+    } finally {
+      setIsRefreshingLibrary(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!error && !success) return;
+
+    const timeoutId = window.setTimeout(() => {
+      setError("");
+      setSuccess("");
+    }, 5000);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [error, success]);
+
+  function handleDeleteVideo(videoId) {
+    setError("");
+    setSuccess("");
+
+    fetch("/api/csrf/", { credentials: "same-origin" })
+      .then((response) => {
+        if (!response.ok) throw new Error(`Could not get CSRF token (${response.status}).`);
+        return response.json();
+      })
+      .then(({ csrfToken }) =>
+        fetch(`/api/library/${encodeURIComponent(videoId)}/`, {
+          method: "DELETE",
+          credentials: "same-origin",
+          headers: { "X-CSRFToken": csrfToken },
+        }),
+      )
+      .then((response) => {
+        if (!response.ok) {
+          return response.json().then((data) => {
+            throw new Error(data.detail || `Delete failed (${response.status}).`);
+          });
+        }
+        setVideos((currentVideos) =>
+          currentVideos.filter((video) => video.videoId !== videoId),
+        );
+      })
+      .catch((requestError) => {
+        setError(requestError instanceof Error ? requestError.message : "Could not delete video.");
+      });
+  }
+
+  function handleSubmit(e) {
+    e.preventDefault();
+    setError("");
+    setSuccess("");
+    setIsSubmitting(true);
+
+    fetch("/api/csrf/", { credentials: "same-origin" })
+      .then((response) => {
+        if (!response.ok) throw new Error(`Could not get CSRF token (${response.status}).`);
+        return response.json();
+      })
+      .then(({ csrfToken }) =>
+        fetch("/api/start_processing_video/", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: {
+            "Content-Type": "application/json",
+            "X-CSRFToken": csrfToken,
+          },
+          body: JSON.stringify({
+            url: videoUrl.trim(),
+            language,
+            language_level: level,
+          }),
+        }),
+      )
+      .then((response) =>
+        response.json().then((data) => {
+          if (!response.ok) {
+            throw new Error(data.detail || `Request failed (${response.status}).`);
+          }
+          return data;
+        }),
+      )
+      .then(() => {
+        setSuccess("Video was accepted and processing has started.");
+        setVideoUrl("");
+        setLanguage("");
+        setLevel("");
+      })
+      .catch((requestError) => {
+        setError(requestError instanceof Error ? requestError.message : "Upload failed.");
+      })
+      .finally(() => setIsSubmitting(false));
+  }
+
+  useEffect(() => {
+    async function getOptions() {
+      const response = await fetch("/api/options/");
+      if (!response.ok) throw new Error("Failed to fetch options");
+
+      const data = await response.json();
+      const languages = data.supported_languages;
+      const levels = data.supported_language_levels;
+      if (!languages || !levels) {
+        throw new Error("The server returned invalid language options.");
+      }
+
+      setSupportedLanguages(languages);
+      setSupportedLevels(levels);
+    }
+
+    getOptions().catch((requestError) => {
+      setError(requestError instanceof Error ? requestError.message : "Failed to fetch options.");
+    });
+  }, []);
+
+  useEffect(() => {
+    refreshLibrary();
+  }, [refreshLibrary]);
+
+  useEffect(() => {
+    async function getUserName() {
+      const response = await fetch("/api/user_data/");
+      if (!response.ok) throw new Error("Failed to fetch user information");
+
+      const data = await response.json();
+      setUserName(data.name);
+    }
+
+    getUserName().catch((requestError) => {
+      setError(requestError instanceof Error ? requestError.message : "Failed to fetch user information.");
+    });
+  }, []);
+
+  return (
+    <div className="dashboard">
+      <Sidebar
+        videos={videos}
+        onClickDelete={handleDeleteVideo}
+        onRefresh={refreshLibrary}
+        isRefreshing={isRefreshingLibrary}
+        userName={userName}
+      />
+
+      <main className="dashboard-main">
+        <header className="dashboard-header">
+          <div className="header-label">
+            NAZWA NASZEJ APKI
+          </div>
+        </header>
+
+        <section className="upload-section">
+          <div className="upload-heading">
+            <h1>Add new video</h1>
+
+            <p>
+              Paste a link to a YouTube video you'd like to learn from. Choose language and level, and we'll generate subtitles adapted to your needs.
+            </p>
+          </div>
+
+          {error && <p className="upload-error" role="alert">{error}</p>}
+          {success && <p className="upload-success" role="status">{success}</p>}
+
+          <form className="upload-card" onSubmit={handleSubmit}>
+            <div className="form-group">
+              <label htmlFor="videoUrl">Upload a video</label>
+
+              <div className="url-input-wrapper">
+                <Link2 size={19} className="url-icon" />
+
+                <input
+                  id="videoUrl"
+                  type="url"
+                  placeholder="Paste a video URL here..."
+                  value={videoUrl}
+                  onChange={(e) => setVideoUrl(e.target.value)}
+                  required
+                />
+              </div>
+            </div>
+
+            <div className="select-grid">
+              <div className="form-group">
+                <label htmlFor="language">Language</label>
+
+                <select
+                  id="language"
+                  required
+                  value={language}
+                  onChange={(e) => setLanguage(e.target.value)}
+                >
+                  <option value="" disabled>Select a language</option>
+                  {Object.entries(supportedLanguages).map(([code, name]) => (
+                    <option key={code} value={code}>{name}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="form-group">
+                <label htmlFor="level">Language level</label>
+
+                <select
+                  id="level"
+                  required
+                  value={level}
+                  onChange={(e) => setLevel(e.target.value)}
+                >
+                  <option value="" disabled>Select a level</option>
+                  {Object.entries(supportedLevels).map(([code, name]) => (
+                    <option key={code} value={code}>{name}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <button type="submit" className="upload-button" disabled={isSubmitting}>
+              <span>{isSubmitting ? "Uploading video..." : "Upload video"}</span>
+              {!isSubmitting && <ArrowUpRight size={18} />}
+            </button>
+          </form>
+        </section>
+      </main>
+    </div>
+  );
+}

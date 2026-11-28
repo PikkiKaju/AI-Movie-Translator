@@ -1,0 +1,368 @@
+import mimetypes
+import logging
+import re
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import subprocess
+import requests
+from django.conf import settings
+from django.contrib.auth import authenticate, login, logout
+from django.http import Http404, HttpResponse, StreamingHttpResponse
+from django.middleware.csrf import get_token
+from django.shortcuts import get_object_or_404
+from django.utils.decorators import method_decorator
+from django.views.decorators.csrf import csrf_protect
+import yt_dlp
+from django.core.files import File
+from rest_framework import status
+from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from .models import Subtitles, Video
+from .serializers import (
+    LoginSerializer,
+    RegisterSerializer,
+    StartProcessingVideoSerializer,
+    UserDataSerializer,
+)
+from .const import ALLOWED_VIDEO_HOSTS, SUPPORTED_LANGUAGES, SUPPORTED_LANGUAGE_LEVELS
+
+logger = logging.getLogger(__name__)
+
+
+def _discard_video(video):
+    video_file = video.video_file
+    video.delete()
+    if video_file:
+        video_file.delete(save=False)
+
+
+class RegisterView(APIView):
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        serializer = RegisterSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(
+            {"detail": "Account created successfully."},
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class CsrfTokenView(APIView):
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        return Response({"csrfToken": get_token(request._request)})
+
+
+@method_decorator(csrf_protect, name="dispatch")
+class LoginView(APIView):
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        serializer = LoginSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        user = authenticate(
+            request=request._request,
+            username=serializer.validated_data["email"].strip().lower(),
+            password=serializer.validated_data["password"],
+        )
+        if user is None:
+            return Response(
+                {"detail": "Invalid email or password."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        login(request._request, user)
+        return Response({"detail": "Signed in successfully."})
+
+
+class StartProcessingVideoView(APIView): # downloads video, extracts audio, and sends it to the whisper service for subtitle generation
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        serializer = StartProcessingVideoSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+
+        try:
+            with TemporaryDirectory() as temp_dir:
+                options = {
+                    "format": "bestvideo*+bestaudio/best",
+                    "merge_output_format": "mp4",
+                    "postprocessors": [
+                        {
+                            "key": "FFmpegVideoConvertor",
+                            "preferedformat": "mp4",
+                        }
+                    ],
+                    "outtmpl": str(Path(temp_dir) / "%(id)s.%(ext)s"),
+                    "noplaylist": True,
+                    "max_filesize": 500 * 1024 * 1024,
+                    "socket_timeout": 20,
+                    "quiet": True,
+                    "no_warnings": True,
+                }
+
+                with yt_dlp.YoutubeDL(options) as downloader:
+                    info = downloader.extract_info(data["url"], download=True)
+
+                # Znajdź wszystkie pobrane pliki i pomiń podfoldery, pliki tymczasowe i nikompletne
+                files = [ 
+                    path for path in Path(temp_dir).iterdir()
+                    if path.is_file()
+                    and not path.name.endswith((".part", ".ytdl"))
+                ]
+                if len(files) != 1:
+                    return Response(
+                        {"detail": "Not found or multiple video files were downloaded."},
+                        status=status.HTTP_502_BAD_GATEWAY,
+                    )
+
+                video = Video(
+                    user=request.user,
+                    title=info.get("title") or "Untitled video",
+                    url=data["url"],
+                )
+                with files[0].open("rb") as downloaded_file:
+                    video.video_file.save(
+                        files[0].name,
+                        File(downloaded_file),
+                        save=True,
+                    )
+
+        except yt_dlp.DownloadError:
+            logger.exception("Could not download video.")
+            return Response(
+                {"detail": "Could not download video. Please check the URL and try again."},
+                status=status.HTTP_502_BAD_GATEWAY,
+            )
+
+        subtitle_request = Subtitles.objects.create(
+            video=video,
+            language=data["language"],
+            language_level=data["language_level"],
+            status="pending",
+        )
+
+        try:
+            with TemporaryDirectory() as audio_dir:
+                audio_path = Path(audio_dir) / f"{video.id}.mp3"
+
+                subprocess.run(
+                    [
+                        "ffmpeg", "-y",
+                        "-i", video.video_file.path,
+                        "-vn",
+                        "-acodec", "libmp3lame",
+                        "-q:a", "4",
+                        str(audio_path),
+                    ],
+                    check=True,
+                    capture_output=True,
+                    text=True,
+                    timeout=300,
+                )
+
+                with audio_path.open("rb") as audio_file: # wysysłanie audio do whispera
+                    response = requests.post(
+                        settings.WHISPER_URL,
+                        files={"file": ("audio.mp3", audio_file, "audio/mpeg")},
+                        data={
+                            "language": subtitle_request.language,
+                            "language_level": subtitle_request.language_level,
+                            "subtitle_id": str(subtitle_request.id),
+                        },
+                        timeout=(10, 300),
+                    )
+
+                response.raise_for_status()
+                subtitle_request.status = "processing"
+                subtitle_request.save(update_fields=["status"])
+
+        except requests.RequestException:
+            logger.exception("Could not send audio to the processing service.")
+            _discard_video(video)
+            return Response(
+                {"detail": "Video downloaded, but the audio-processing service could not process it. The video was not saved."},
+                status=status.HTTP_502_BAD_GATEWAY,
+            )
+
+        return Response(
+            {
+                "video_id": str(video.id),
+                "subtitle_id": str(subtitle_request.id),
+                "subtitle_status": subtitle_request.status,
+            },
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class SupportedOptionsView(APIView): # sends supported languages, language levels, and allowed video hosts to the frontend
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        return Response(
+            {
+                "supported_languages": SUPPORTED_LANGUAGES,
+                "supported_language_levels": SUPPORTED_LANGUAGE_LEVELS,
+                "allowed_video_hosts": ALLOWED_VIDEO_HOSTS,
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+class LibraryView(APIView): # returns a list of videos and their subtitles
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        videos = Video.objects.filter(user=request.user).prefetch_related('subtitles')
+        video_list = []
+        for video in videos:
+            subtitles = video.subtitles.all()
+            subtitle_info = [
+                {
+                    "id": str(subtitle.id),
+                    "language": subtitle.language,
+                    "language_level": subtitle.language_level,
+                    "status": subtitle.status,
+                }
+                for subtitle in subtitles
+            ]
+            video_list.append({
+                "id": str(video.id),
+                "title": video.title,
+                "url": video.url,
+                "video_file": video.video_file.url if video.video_file else None,
+                "uploaded_at": video.uploaded_at,
+                "updated_at": video.updated_at,
+                "subtitles": subtitle_info,
+            })
+        return Response(video_list, status=status.HTTP_200_OK)
+
+
+class VideoStreamView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, video_id):
+        video = get_object_or_404(Video, id=video_id, user=request.user)
+        if not video.video_file:
+            raise Http404("Video file not found.")
+
+        file_size = video.video_file.size
+        start = 0
+        end = file_size - 1
+        response_status = status.HTTP_200_OK
+        range_header = request.headers.get("Range")
+
+        if range_header:
+            match = re.fullmatch(r"bytes=(\d*)-(\d*)", range_header.strip())
+            if not match or file_size == 0:
+                return self._range_not_satisfiable(file_size)
+
+            first, last = match.groups()
+            try:
+                if first:
+                    start = int(first)
+                    end = int(last) if last else file_size - 1
+                    if start >= file_size or end < start:
+                        return self._range_not_satisfiable(file_size)
+                    end = min(end, file_size - 1)
+                else:
+                    suffix_length = int(last)
+                    if suffix_length <= 0:
+                        return self._range_not_satisfiable(file_size)
+                    start = max(file_size - suffix_length, 0)
+                    end = file_size - 1
+            except ValueError:
+                return self._range_not_satisfiable(file_size)
+
+            response_status = status.HTTP_206_PARTIAL_CONTENT
+
+        content_length = max(0, end - start + 1)
+
+        def stream_file():
+            with video.video_file.open("rb") as video_file:
+                video_file.seek(start)
+                remaining = content_length
+                while remaining:
+                    chunk = video_file.read(min(64 * 1024, remaining))
+                    if not chunk:
+                        break
+                    remaining -= len(chunk)
+                    yield chunk
+
+        content_type = mimetypes.guess_type(video.video_file.name)[0]
+        response = StreamingHttpResponse(
+            stream_file(),
+            status=response_status,
+            content_type=content_type or "application/octet-stream",
+        )
+        response["Accept-Ranges"] = "bytes"
+        response["Content-Length"] = str(content_length)
+        if response_status == status.HTTP_206_PARTIAL_CONTENT:
+            response["Content-Range"] = f"bytes {start}-{end}/{file_size}"
+        return response
+
+    @staticmethod
+    def _range_not_satisfiable(file_size):
+        response = HttpResponse(status=status.HTTP_416_REQUESTED_RANGE_NOT_SATISFIABLE)
+        response["Accept-Ranges"] = "bytes"
+        response["Content-Range"] = f"bytes */{file_size}"
+        return response
+
+
+class DeleteLibraryVideoView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def delete(self, request, video_id):
+        video = get_object_or_404(Video, id=video_id, user=request.user)
+        media_files = [video.video_file]
+        media_files.extend(
+            subtitle.subtitle_file for subtitle in video.subtitles.all()
+        )
+
+        video.delete()
+        for media_file in media_files:
+            if media_file:
+                media_file.delete(save=False)
+
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+class UserDataView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        return Response(UserDataSerializer(request.user).data, status=status.HTTP_200_OK)
+
+    def patch(self, request):
+        serializer = UserDataSerializer(request.user, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        user = serializer.save()
+        return Response(UserDataSerializer(user).data, status=status.HTTP_200_OK)
+
+    def delete(self, request):
+        user = request.user
+        media_files = []
+        videos = Video.objects.filter(user=user).prefetch_related("subtitles")
+        for video in videos:
+            if video.video_file:
+                media_files.append(video.video_file)
+            media_files.extend(
+                subtitle.subtitle_file
+                for subtitle in video.subtitles.all()
+                if subtitle.subtitle_file
+            )
+
+        for media_file in media_files:
+            media_file.delete(save=False)
+
+        logout(request._request)
+        user.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)

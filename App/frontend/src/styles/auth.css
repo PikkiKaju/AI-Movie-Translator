@@ -1,0 +1,312 @@
+
+:root {
+  --bg: #f3f4f6;
+  --surface: #ffffff;
+  --navy: #202c42;
+  --navy-hover: #293952;
+  --text: #263247;
+  --muted: #8a93a3;
+  --border: #e2e5e9;
+  --red: #b87578;
+  --red-light: #f8eeee;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: "Roboto", sans-serif;
+  color: var(--text);
+  background: var(--bg);
+}
+
+.auth-page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: 32px 20px;
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 440px;
+  padding: 40px;
+  background: var(--surface);
+  border: 1px solid rgba(32, 44, 66, 0.04);
+  border-radius: 16px;
+  box-shadow: 0 12px 40px rgba(32, 44, 66, 0.04);
+}
+
+.auth-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: "Roboto", sans-serif;
+  font-weight: 800;
+  font-size: 12px;
+  color: var(--navy);
+  margin-bottom: 36px;
+}
+
+.brand-icon {
+  width: 20px;
+  height: 20px;
+  border-radius: 3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--navy);
+  color: white;
+  font-size: 12px;
+}
+
+.auth-heading {
+  margin-bottom: 28px;
+}
+
+.auth-heading h1,
+.auth-success h1 {
+  font-family: "Roboto", sans-serif;
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.8px;
+  color: var(--navy);
+  margin: 0 0 10px;
+}
+
+.auth-heading p,
+.auth-success p {
+  font-size: 14px;
+  color: var(--muted);
+  line-height: 1.6;
+  margin: 0;
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.form-group label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  text-align: left;
+}
+
+.label-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.label-row a,
+.auth-footer a {
+  color: var(--red);
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.label-row a:hover,
+.auth-footer a:hover {
+  text-decoration: underline;
+}
+
+.form-group input {
+  width: 100%;
+  height: 48px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  outline: none;
+  background: #fff;
+  font: inherit;
+  font-size: 14px;
+  color: var(--text);
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.form-group input::placeholder {
+  color: #b0b7c1;
+}
+
+.form-group input:focus {
+  border-color: var(--navy);
+  box-shadow: 0 0 0 3px rgba(32, 44, 66, 0.06);
+}
+
+.password-input {
+  position: relative;
+}
+
+.password-input input {
+  padding-right: 65px;
+}
+
+.password-toggle {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.auth-button {
+  height: 48px;
+  width: 100%;
+  border: none;
+  border-radius: 8px;
+  background: var(--navy);
+  color: white;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s, transform 0.15s;
+}
+
+.auth-button:hover {
+  background: var(--navy-hover);
+}
+
+.auth-button:active {
+  transform: scale(0.99);
+}
+
+.auth-button:disabled,
+.auth-button:disabled:hover {
+  background: #9aa2af;
+  cursor: not-allowed;
+}
+
+.auth-button:disabled:active {
+  transform: none;
+}
+
+.account-back-link {
+  align-self: stretch;
+  width: 100%;
+  margin-top: 4px;
+  padding-top: 24px;
+  border-top: 1px solid var(--border);
+  color: var(--red);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  text-align: center;
+}
+
+.account-back-link:hover {
+  text-decoration: underline;
+}
+
+.account-delete-button {
+  width: 100%;
+  height: 30px;
+  margin-top: 20px;
+  border: none;
+  border-radius: 0px;
+  color: #fff;
+  background: var(--red);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 400;
+  cursor: pointer;
+  transition: filter 0.2s;
+}
+
+.account-delete-button:hover:not(:disabled) {
+  filter: brightness(0.92);
+}
+
+.account-delete-button:disabled {
+  background: #9aa2af;
+  cursor: not-allowed;
+}
+
+.auth-footer {
+  text-align: center;
+  margin-top: 24px;
+  padding-top: 24px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.auth-footer a {
+  margin-left: 4px;
+}
+
+.auth-bottom {
+  margin-top: 24px;
+  font-size: 12px;
+  color: #a0a7b2;
+  text-align: center;
+}
+
+.auth-error {
+  color: var(--red);
+  background: var(--red-light);
+  padding: 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  margin: 0;
+}
+
+.auth-success-message {
+  color: #326b63;
+  background: #edf7f0;
+  padding: 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  margin: 0;
+}
+
+.auth-success {
+  text-align: center;
+}
+
+.auth-success p {
+  margin: 16px 0 24px;
+}
+
+.success-icon {
+  width: 48px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--red-light);
+  color: var(--red);
+  margin: 0 auto 20px;
+  font-size: 22px;
+  font-weight: 700;
+}
+
+@media (max-width: 480px) {
+  .auth-card {
+    padding: 28px 22px;
+  }
+
+  .auth-heading h1 {
+    font-size: 25px;
+  }
+}

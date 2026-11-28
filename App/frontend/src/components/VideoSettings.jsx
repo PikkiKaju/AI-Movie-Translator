@@ -1,0 +1,80 @@
+import { Download, Captions } from "lucide-react";
+
+export default function VideoSettings({
+  playbackRate,
+  onPlaybackRateChange,
+  subtitleSize,
+  onSubtitleSizeChange,
+  subtitlesVisible,
+  onToggleSubtitles,
+  subtitleUrl,
+}) {
+  const playbackRates = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
+
+  return (
+    <div className="video-settings-menu">
+      <div className="settings-section">
+        <label className="settings-label">Playback speed</label>
+
+        <div className="speed-options">
+          {playbackRates.map((rate) => (
+            <button
+              key={rate}
+              className={`speed-option ${playbackRate === rate ? "selected" : ""}`}
+              onClick={() => onPlaybackRateChange(rate)}
+            >
+              {rate === 1 ? "Normal" : `${rate}x`}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="settings-divider" />
+
+      <div className="settings-section">
+        <label className="settings-label">Subtitle size</label>
+
+        <div className="subtitle-size-options">
+          <button
+            className={subtitleSize === 75 ? "selected" : ""}
+            onClick={() => onSubtitleSizeChange(75)}
+          >
+            Small
+          </button>
+
+          <button
+            className={subtitleSize === 100 ? "selected" : ""}
+            onClick={() => onSubtitleSizeChange(100)}
+          >
+            Medium
+          </button>
+
+          <button
+            className={subtitleSize === 150 ? "selected" : ""}
+            onClick={() => onSubtitleSizeChange(150)}
+          >
+            Large
+          </button>
+        </div>
+      </div>
+
+      <div className="settings-divider" />
+
+      <button className="settings-action" onClick={onToggleSubtitles}>
+        <Captions size={18} />
+        <span>{subtitlesVisible ? "Hide subtitles" : "Show subtitles"}</span>
+      </button>
+
+      {subtitleUrl && (
+        <a
+          className="settings-action"
+          href={subtitleUrl}
+          download
+        >
+          <Download size={18} />
+          <span>Download subtitles</span>
+        </a>
+      )}
+    </div>
+  );
+}
