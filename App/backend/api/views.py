@@ -42,13 +42,8 @@ sio = socketio.Client(
     engineio_logger=False
 )
 
+subtitle_file_lock = threading.Lock()
 
-
-def _discard_video(video):
-    video_file = video.video_file
-    video.delete()
-    if video_file:
-        video_file.delete(save=False)
 
 
 class RegisterView(APIView):
@@ -96,7 +91,117 @@ class LoginView(APIView):
         return Response({"detail": "Signed in successfully."})
 
 
-class StartProcessingVideoView(APIView): # downloads video, extracts audio, and sends it to the whisper service for subtitle generation
+def process_video_job(video_id, subtitle_id):
+    close_old_connections()
+    try:
+        video = Video.objects.get(id=video_id)
+        subtitle_request = Subtitles.objects.get(id=subtitle_id, video=video)
+
+        with TemporaryDirectory() as temp_dir:
+            options = {
+                "format": "bestvideo*+bestaudio/best",
+                "merge_output_format": "mp4",
+                "postprocessors": [
+                    {
+                        "key": "FFmpegVideoConvertor",
+                        "preferedformat": "mp4",
+                    }
+                ],
+                "outtmpl": str(Path(temp_dir) / "%(id)s.%(ext)s"),
+                "noplaylist": True,
+                "max_filesize": 500 * 1024 * 1024,
+                "socket_timeout": 20,
+                "quiet": True,
+                "no_warnings": True,
+            }
+
+            with yt_dlp.YoutubeDL(options) as downloader:
+                info = downloader.extract_info(video.url, download=True)
+
+            files = [
+                path for path in Path(temp_dir).iterdir()
+                if path.is_file()
+                and not path.name.endswith((".part", ".ytdl"))
+            ]
+            if len(files) != 1:
+                raise RuntimeError("The video download did not produce exactly one file.")
+
+            video.title = info.get("title") or "Untitled video"
+            with files[0].open("rb") as downloaded_file:
+                video.video_file.save(
+                    files[0].name,
+                    File(downloaded_file),
+                    save=False,
+                )
+            video.save(update_fields=["title", "video_file", "updated_at"])
+
+        with TemporaryDirectory() as audio_dir:
+            audio_path = Path(audio_dir) / f"{video.id}.mp3"
+            subprocess.run(
+                [
+                    "ffmpeg", "-y",
+                    "-i", video.video_file.path,
+                    "-vn",
+                    "-acodec", "libmp3lame",
+                    "-q:a", "4",
+                    str(audio_path),
+                ],
+                check=True,
+                capture_output=True,
+                text=True,
+                timeout=300,
+            )
+
+            with audio_path.open("rb") as audio_file:
+                response = requests.post(
+                    settings.WHISPER_URL,
+                    files={"file": ("audio.mp3", audio_file, "audio/mpeg")},
+                    data={
+                        "language": subtitle_request.language,
+                        "language_level": subtitle_request.language_level,
+                        "subtitle_id": str(subtitle_request.id),
+                    },
+                    timeout=(10, 300),
+                )
+
+        response.raise_for_status()
+        try:
+            result = response.json()
+        except ValueError as exc:
+            raise requests.RequestException(
+                "The processing service returned invalid JSON."
+            ) from exc
+
+        if not isinstance(result, dict):
+            raise requests.RequestException(
+                "The processing service returned an invalid response."
+            )
+
+        job_id = result.get("job_id")
+        if not isinstance(job_id, str) or not job_id:
+            raise requests.RequestException("Did not return a valid job_id.")
+
+        subtitle_request.status = "processing"
+        subtitle_request.save(update_fields=["status"])
+        threading.Thread(
+            target=listen_to_translator,
+            args=(job_id, subtitle_request.id),
+            daemon=True,
+        ).start()
+    except Exception:
+        logger.exception(
+            "Video processing failed. Video: %s, subtitles: %s",
+            video_id,
+            subtitle_id,
+        )
+        Subtitles.objects.filter(id=subtitle_id, video_id=video_id).update(
+            status="failed"
+        )
+    finally:
+        close_old_connections()
+
+
+class StartProcessingVideoView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
@@ -104,59 +209,11 @@ class StartProcessingVideoView(APIView): # downloads video, extracts audio, and 
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
 
-        try:
-            with TemporaryDirectory() as temp_dir:
-                options = {
-                    "format": "bestvideo*+bestaudio/best",
-                    "merge_output_format": "mp4",
-                    "postprocessors": [
-                        {
-                            "key": "FFmpegVideoConvertor",
-                            "preferedformat": "mp4",
-                        }
-                    ],
-                    "outtmpl": str(Path(temp_dir) / "%(id)s.%(ext)s"),
-                    "noplaylist": True,
-                    "max_filesize": 500 * 1024 * 1024,
-                    "socket_timeout": 20,
-                    "quiet": True,
-                    "no_warnings": True,
-                }
-
-                with yt_dlp.YoutubeDL(options) as downloader:
-                    info = downloader.extract_info(data["url"], download=True)
-
-                # Znajdź wszystkie pobrane pliki i pomiń podfoldery, pliki tymczasowe i nikompletne
-                files = [ 
-                    path for path in Path(temp_dir).iterdir()
-                    if path.is_file()
-                    and not path.name.endswith((".part", ".ytdl"))
-                ]
-                if len(files) != 1:
-                    return Response(
-                        {"detail": "Not found or multiple video files were downloaded."},
-                        status=status.HTTP_502_BAD_GATEWAY,
-                    )
-
-                video = Video(
-                    user=request.user,
-                    title=info.get("title") or "Untitled video",
-                    url=data["url"],
-                )
-                with files[0].open("rb") as downloaded_file:
-                    video.video_file.save(
-                        files[0].name,
-                        File(downloaded_file),
-                        save=True,
-                    )
-
-        except yt_dlp.DownloadError:
-            logger.exception("Could not download video.")
-            return Response(
-                {"detail": "Could not download video. Please check the URL and try again."},
-                status=status.HTTP_502_BAD_GATEWAY,
-            )
-
+        video = Video.objects.create(
+            user=request.user,
+            title="Preparing video...",
+            url=data["url"],
+        )
         subtitle_request = Subtitles.objects.create(
             video=video,
             language=data["language"],
@@ -165,69 +222,18 @@ class StartProcessingVideoView(APIView): # downloads video, extracts audio, and 
         )
 
         try:
-            with TemporaryDirectory() as audio_dir:
-                audio_path = Path(audio_dir) / f"{video.id}.mp3"
-
-                subprocess.run(
-                    [
-                        "ffmpeg", "-y",
-                        "-i", video.video_file.path,
-                        "-vn",
-                        "-acodec", "libmp3lame",
-                        "-q:a", "4",
-                        str(audio_path),
-                    ],
-                    check=True,
-                    capture_output=True,
-                    text=True,
-                    timeout=300,
-                )
-
-                with audio_path.open("rb") as audio_file: # wysysłanie audio do whispera
-                    response = requests.post(
-                        settings.WHISPER_URL,
-                        files={"file": ("audio.mp3", audio_file, "audio/mpeg")},
-                        data={
-                            "language": subtitle_request.language,
-                            "language_level": subtitle_request.language_level,
-                            "subtitle_id": str(subtitle_request.id),
-                        },
-                        timeout=(10, 300),
-                    )
-
-                response.raise_for_status()
-                try:
-                    result = response.json()
-                except ValueError as exc:
-                    raise requests.RequestException(
-                        "The processing service returned invalid JSON."
-                    ) from exc
-
-                if not isinstance(result, dict):
-                    raise requests.RequestException(
-                        "The processing service returned an invalid response."
-                    )
-
-                job_id = result.get("job_id")
-
-                if not isinstance(job_id, str) or not job_id:
-                    raise requests.RequestException("Did not return a valid job_id.")
-                
-                subtitle_request.status = "processing"
-                subtitle_request.save(update_fields=["status"])
-
-                threading.Thread(
-                    target=listen_to_translator,
-                    args=(job_id, subtitle_request.id),
-                    daemon=True,
-                ).start()
-
-        except requests.RequestException:
-            logger.exception("Could not send audio to the processing service.")
-            _discard_video(video)
+            threading.Thread(
+                target=process_video_job,
+                args=(video.id, subtitle_request.id),
+                daemon=True,
+            ).start()
+        except RuntimeError:
+            logger.exception("Could not start video processing.")
+            subtitle_request.status = "failed"
+            subtitle_request.save(update_fields=["status"])
             return Response(
-                {"detail": "Video downloaded, but the audio-processing service could not process it. The video was not saved."},
-                status=status.HTTP_502_BAD_GATEWAY,
+                {"detail": "Could not start video processing."},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
 
         return Response(
@@ -235,9 +241,8 @@ class StartProcessingVideoView(APIView): # downloads video, extracts audio, and 
                 "video_id": str(video.id),
                 "subtitle_id": str(subtitle_request.id),
                 "subtitle_status": subtitle_request.status,
-                "job_id": job_id,
             },
-            status=status.HTTP_201_CREATED,
+            status=status.HTTP_202_ACCEPTED,
         )
 
 
@@ -417,15 +422,25 @@ class DeleteLibraryVideoView(APIView):
 
     def delete(self, request, video_id):
         video = get_object_or_404(Video, id=video_id, user=request.user)
+        subtitles = list(video.subtitles.all())
+        subtitle_ids = [subtitle.id for subtitle in subtitles]
         media_files = [video.video_file]
-        media_files.extend(
-            subtitle.subtitle_file for subtitle in video.subtitles.all()
-        )
+        media_files.extend(subtitle.subtitle_file for subtitle in subtitles)
 
-        video.delete()
-        for media_file in media_files:
-            if media_file:
-                media_file.delete(save=False)
+        with subtitle_file_lock:
+            video.delete()
+            for media_file in media_files:
+                if media_file:
+                    media_file.delete(save=False)
+
+            for subtitle_id in subtitle_ids:
+                vtt_path = (
+                    Path(settings.MEDIA_ROOT)
+                    / "subtitles"
+                    / f"{subtitle_id}.vtt"
+                )
+                if vtt_path.is_file():
+                    vtt_path.unlink()
 
         return Response(status=status.HTTP_204_NO_CONTENT)
 
@@ -466,7 +481,10 @@ def listen_to_translator(job_id, subtitle_id): # handles the websocket connectio
 
     close_old_connections()
 
-    subtitle = Subtitles.objects.get(id=subtitle_id)
+    try:
+        subtitle = Subtitles.objects.get(id=subtitle_id)
+    except Subtitles.DoesNotExist:
+        return
 
     vtt_path = (
         Path(settings.MEDIA_ROOT)
@@ -488,11 +506,13 @@ def listen_to_translator(job_id, subtitle_id): # handles the websocket connectio
             f"{seconds:02}.{milliseconds:03}"
         )
 
-    write_lock = threading.Lock()
     completed = threading.Event()
 
-    with vtt_path.open("w", encoding="utf-8") as file:
-        file.write("WEBVTT\n\n")
+    with subtitle_file_lock:
+        if not Subtitles.objects.filter(id=subtitle_id).exists():
+            return
+        with vtt_path.open("w", encoding="utf-8") as file:
+            file.write("WEBVTT\n\n")
 
     @sio.on("connect")
     def on_connect():
@@ -504,6 +524,10 @@ def listen_to_translator(job_id, subtitle_id): # handles the websocket connectio
     def on_subtitle_chunk(message):
 
         if message.get("job_id") != job_id:
+            return
+        if not Subtitles.objects.filter(id=subtitle_id).exists():
+            completed.set()
+            sio.disconnect()
             return
 
         chunk = message.get("data", {})
@@ -520,18 +544,27 @@ def listen_to_translator(job_id, subtitle_id): # handles the websocket connectio
             if not text:
                 return
 
-            with write_lock:
-                with vtt_path.open(
-                    "a",
-                    encoding="utf-8",
-                    newline="\n"
-                ) as file:
-                    file.write(
-                        f"{sequence}\n"
-                        f"{start} --> {end}\n"
-                        f"{text}\n\n"
-                    )
-                    file.flush()
+            deleted = False
+            with subtitle_file_lock:
+                if not Subtitles.objects.filter(id=subtitle_id).exists():
+                    completed.set()
+                    deleted = True
+                else:
+                    with vtt_path.open(
+                        "a",
+                        encoding="utf-8",
+                        newline="\n"
+                    ) as file:
+                        file.write(
+                            f"{sequence}\n"
+                            f"{start} --> {end}\n"
+                            f"{text}\n\n"
+                        )
+                        file.flush()
+
+            if deleted:
+                sio.disconnect()
+                return
 
             if end_seconds >= SUB_BUFFER_SIZE and subtitle.status != "ready":
                 subtitle.status = "ready"
@@ -548,8 +581,12 @@ def listen_to_translator(job_id, subtitle_id): # handles the websocket connectio
 
         if message.get("job_id") != job_id:
             return
+        if not Subtitles.objects.filter(id=subtitle_id).exists():
+            completed.set()
+            sio.disconnect()
+            return
 
-        print(f"Whisper processing completed: {job_id}")
+        print(f"Translation processing completed: {job_id}")
 
         subtitle.status = "completed"
         subtitle.subtitle_file.name = (
@@ -574,6 +611,9 @@ def listen_to_translator(job_id, subtitle_id): # handles the websocket connectio
         logger.exception(
             "Socket.IO connection failed. Job: %s",
             job_id
+        )
+        Subtitles.objects.filter(id=subtitle_id).exclude(status="completed").update(
+            status="failed"
         )
 
     finally:

@@ -130,10 +130,11 @@ export default function UploadPage() {
         }),
       )
       .then(() => {
-        setSuccess("Video was accepted and processing has started.");
+        setSuccess("Video was accepted. Download and subtitle processing have started.");
         setVideoUrl("");
         setLanguage("");
         setLevel("");
+        return refreshLibrary();
       })
       .catch((requestError) => {
         setError(requestError instanceof Error ? requestError.message : "Upload failed.");
@@ -165,6 +166,19 @@ export default function UploadPage() {
   useEffect(() => {
     refreshLibrary();
   }, [refreshLibrary]);
+
+  useEffect(() => {
+    const hasActiveJobs = videos.some(
+      (video) =>
+        video.status === "pending" ||
+        video.status === "processing" ||
+        video.status === "ready",
+    );
+    if (!hasActiveJobs) return undefined;
+
+    const timeoutId = window.setTimeout(refreshLibrary, 3000);
+    return () => window.clearTimeout(timeoutId);
+  }, [videos, refreshLibrary]);
 
   useEffect(() => {
     async function getUserName() {
@@ -262,7 +276,7 @@ export default function UploadPage() {
             </div>
 
             <button type="submit" className="upload-button" disabled={isSubmitting}>
-              <span>{isSubmitting ? "Uploading video..." : "Upload video"}</span>
+              <span>{isSubmitting ? "Starting..." : "Upload video"}</span>
               {!isSubmitting && <ArrowUpRight size={18} />}
             </button>
           </form>
