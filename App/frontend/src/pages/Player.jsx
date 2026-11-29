@@ -30,6 +30,7 @@ export default function WatchPage() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [playbackRate, setPlaybackRate] = useState(1);
   const [subtitleSize, setSubtitleSize] = useState(100);
+  const [activeSubtitleText, setActiveSubtitleText] = useState("");
   const [subtitlesVisible, setSubtitlesVisible] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [controlsVisible, setControlsVisible] = useState(true);
@@ -96,6 +97,26 @@ export default function WatchPage() {
       .catch(() => {});
   }, []);
 
+  useEffect(() => {
+    const track = videoRef.current?.textTracks?.[0];
+    if (!track) {
+      setActiveSubtitleText("");
+      return undefined;
+    }
+
+    track.mode = "hidden";
+    const updateActiveCues = () => {
+      const cues = track.activeCues;
+      setActiveSubtitleText(
+        cues ? Array.from(cues).map((cue) => cue.text).filter(Boolean).join("\n") : "",
+      );
+    };
+
+    updateActiveCues();
+    track.addEventListener("cuechange", updateActiveCues);
+    return () => track.removeEventListener("cuechange", updateActiveCues);
+  }, [subtitle?.subtitle_url]);
+
   const togglePlay = useCallback(() => {
     const player = videoRef.current;
     if (!player) return;
@@ -151,18 +172,7 @@ export default function WatchPage() {
   };
 
   const handleSubtitleToggle = () => {
-    const player = videoRef.current;
-    if (!player) return;
-
-    const track = player.textTracks?.[0];
-
-    if (track) {
-      const nextState = !subtitlesVisible;
-      track.mode = nextState ? "showing" : "hidden";
-      setSubtitlesVisible(nextState);
-    } else {
-      setSubtitlesVisible((current) => !current);
-    }
+    setSubtitlesVisible((current) => !current);
   };
 
   const handleFullscreen = () => {
@@ -182,7 +192,7 @@ export default function WatchPage() {
     window.clearTimeout(controlsTimeoutRef.current);
     controlsTimeoutRef.current = window.setTimeout(() => {
       setControlsVisible(false);
-    }, 5000);
+    }, 2000);
   };
 
   useEffect(() => {
@@ -195,7 +205,7 @@ export default function WatchPage() {
       if (fullscreen) {
         controlsTimeoutRef.current = window.setTimeout(() => {
           setControlsVisible(false);
-        }, 5000);
+        }, 2000);
       }
     }
 
@@ -417,20 +427,19 @@ export default function WatchPage() {
                   src={subtitleUrl}
                   srcLang={subtitle.language}
                   label={`${subtitle.language} - ${subtitle.language_level}`}
-                  default
                 />
               )}
               Your browser does not support video playback.
             </video>
 
-            {subtitleUrl && (
-              <style>
-                {`
-                  .video-player::cue {
-                    font-size: ${subtitleSize}%;
-                  }
-                `}
-              </style>
+            {subtitleUrl && subtitlesVisible && activeSubtitleText && (
+              <div
+                className={`subtitle-overlay ${controlsVisible ? "controls-visible" : "controls-hidden"}`}
+                style={{ fontSize: `${subtitleSize}%` }}
+                aria-live="off"
+              >
+                {activeSubtitleText}
+              </div>
             )}
 
             <div className="video-controls">
@@ -461,18 +470,20 @@ export default function WatchPage() {
                   <button onClick={() => skip(10)} aria-label="Forward 10 seconds">
                     <SkipForward />
                   </button>
-
-                  <Volume2 size={19} />
-                  <input
-                    type="range"
-                    className="volume-slider"
-                    min={0}
-                    max={1}
-                    step="0.01"
-                    value={volume}
-                    onChange={handleVolumeChange}
-                    aria-label="Volume"
-                  />
+                  <div className="volume-control">
+                    <Volume2 size={19} />
+                      <input
+                        type="range"
+                        className="volume-slider"
+                        min={0}
+                        max={1}
+                        step="0.01"
+                        value={volume}
+                        onChange={handleVolumeChange}
+                        aria-label="Volume"
+                        style={{ marginLeft: "7px" }}
+                      />
+                  </div>
 
                   <span className="video-time">
                     {formatTime(currentTime)} / {formatTime(duration)}

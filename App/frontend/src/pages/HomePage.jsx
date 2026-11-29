@@ -207,7 +207,7 @@ export default function UploadPage() {
       <main className="dashboard-main">
         <header className="dashboard-header">
           <div className="header-label">
-            NAZWA NASZEJ APKI
+            AI Movie Translator
           </div>
         </header>
 

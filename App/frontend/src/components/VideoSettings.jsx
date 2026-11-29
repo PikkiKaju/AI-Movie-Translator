@@ -36,22 +36,22 @@ export default function VideoSettings({
 
         <div className="subtitle-size-options">
           <button
-            className={subtitleSize === 75 ? "selected" : ""}
-            onClick={() => onSubtitleSizeChange(75)}
+            className={subtitleSize === 95 ? "selected" : ""}
+            onClick={() => onSubtitleSizeChange(95)}
           >
             Small
           </button>
 
           <button
-            className={subtitleSize === 100 ? "selected" : ""}
-            onClick={() => onSubtitleSizeChange(100)}
+            className={subtitleSize === 120 ? "selected" : ""}
+            onClick={() => onSubtitleSizeChange(120)}
           >
             Medium
           </button>
 
           <button
-            className={subtitleSize === 150 ? "selected" : ""}
-            onClick={() => onSubtitleSizeChange(150)}
+            className={subtitleSize === 170 ? "selected" : ""}
+            onClick={() => onSubtitleSizeChange(170)}
           >
             Large
           </button>
