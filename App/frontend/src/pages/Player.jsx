@@ -33,8 +33,9 @@ export default function WatchPage() {
   const [subtitlesVisible, setSubtitlesVisible] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [controlsVisible, setControlsVisible] = useState(true);
+  const [isSavingProgress, setIsSavingProgress] = useState(false);
 
-  // Fetch library and select video/subtitles based on URL IDs
+
   useEffect(() => {
     async function fetchVideo() {
       try {
@@ -85,7 +86,6 @@ export default function WatchPage() {
     fetchVideo();
   }, [videoId, subtitleId]);
 
-  // Get username
   useEffect(() => {
     fetch("/api/user_data/", { credentials: "same-origin" })
       .then((response) => {
@@ -218,7 +218,67 @@ export default function WatchPage() {
       : `${minutes}:${String(seconds).padStart(2, "0")}`;
   };
 
-  // Reset player settings when loading another video
+  async function handleExitVideo() {
+    const player = videoRef.current;
+    if (!player) {
+      navigate(-1);
+      return;
+    }
+
+    if (isSavingProgress) return;
+    setIsSavingProgress(true);
+
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 3000);
+    let saveError;
+
+    try {
+      const csrfResponse = await fetch("/api/csrf/", {
+        credentials: "same-origin",
+        signal: controller.signal,
+      });
+      if (!csrfResponse.ok) {
+        throw new Error(`Could not get CSRF token (${csrfResponse.status}).`);
+      }
+      const { csrfToken } = await csrfResponse.json();
+
+      const response = await fetch(
+        `/api/videos/${encodeURIComponent(videoId)}/progress/`,
+        {
+          method: "POST",
+          credentials: "same-origin",
+          headers: {
+            "Content-Type": "application/json",
+            "X-CSRFToken": csrfToken,
+          },
+          body: JSON.stringify({
+            current_time: Number.isFinite(player.currentTime) ? player.currentTime : 0,
+            duration: Number.isFinite(player.duration) ? player.duration : 0,
+            is_completed: player.ended,
+            subtitle_id: subtitleId,
+          }),
+          signal: controller.signal,
+        },
+      );
+      if (!response.ok) {
+        const result = await response.json().catch(() => ({}));
+        throw new Error(result.detail || `Could not save playback progress (${response.status}).`);
+      }
+    } catch (requestError) {
+      saveError = requestError instanceof Error
+        ? requestError.message
+        : "Could not save playback progress.";
+    } finally {
+      window.clearTimeout(timeoutId);
+      setIsSavingProgress(false);
+    }
+
+    if (saveError) {
+      window.alert(`Playback progress was not saved: ${saveError}. Leaving the player anyway.`);
+    }
+    navigate(-1);
+  }
+
   useEffect(() => {
     setPlaybackRate(1);
     setSubtitleSize(100);
@@ -228,7 +288,6 @@ export default function WatchPage() {
     setIsPlaying(false);
   }, [videoId, subtitleId]);
 
-  // Keyboard shortcuts
   useEffect(() => {
     function handleKeyDown(e) {
       const target = e.target;
@@ -273,7 +332,7 @@ export default function WatchPage() {
     return (
       <div className="watch-page">
         <main className="watch-main">
-          <button className="watch-back" onClick={() => navigate(-1)}>
+          <button className="watch-back" onClick={handleExitVideo}>
             <ArrowLeft size={30} />
           </button>
           <div className="watch-message watch-error">{error}</div>
@@ -282,11 +341,8 @@ export default function WatchPage() {
     );
   }
 
-  // Adapt this to your backend's actual subtitle field
   const subtitleUrl =
-    subtitle.file_url ??
     subtitle.subtitle_url ??
-    subtitle.url ??
     null;
 
   const videoUrl = `/api/videos/${encodeURIComponent(videoId)}/stream/`;
@@ -302,7 +358,8 @@ export default function WatchPage() {
         <header className="watch-header">
           <button
             className="watch-back"
-            onClick={() => navigate(-1)}
+            onClick={handleExitVideo}
+            disabled={isSavingProgress}
             aria-label="Go back"
           >
             <ArrowLeft size={20} />
@@ -330,7 +387,26 @@ export default function WatchPage() {
               onPlay={() => setIsPlaying(true)}
               onPause={() => setIsPlaying(false)}
               onTimeUpdate={() => setCurrentTime(videoRef.current?.currentTime ?? 0)}
-              onLoadedMetadata={() => setDuration(videoRef.current?.duration ?? 0)}
+              onLoadedMetadata={() => {
+                const player = videoRef.current;
+                if (!player) return;
+
+                const videoDuration = player.duration;
+                setDuration(videoDuration);
+
+                const savedTime = Number(video.progress?.current_time);
+                if (
+                  !video.progress?.is_completed &&
+                  Number.isFinite(savedTime) &&
+                  savedTime > 0 &&
+                  Number.isFinite(videoDuration) &&
+                  videoDuration > 0
+                ) {
+                  const resumeTime = Math.min(savedTime, Math.max(videoDuration - 0.1, 0));
+                  player.currentTime = resumeTime;
+                  setCurrentTime(resumeTime);
+                }
+              }}
               onDurationChange={() => setDuration(videoRef.current?.duration ?? 0)}
               onVolumeChange={() => setVolume(videoRef.current?.volume ?? 1)}
             >
@@ -404,15 +480,6 @@ export default function WatchPage() {
                 </div>
 
                 <div className="controls-right">
-                  {subtitleUrl && (
-                    <button
-                      className={`subtitle-button ${subtitlesVisible ? "active" : ""}`}
-                      onClick={handleSubtitleToggle}
-                      aria-label="Toggle subtitles"
-                    >
-                      CC
-                    </button>
-                  )}
 
                   <div className="settings-wrapper">
                     <button

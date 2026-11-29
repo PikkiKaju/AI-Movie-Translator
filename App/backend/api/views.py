@@ -1,5 +1,6 @@
 import mimetypes
 import logging
+import math
 import re
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -7,6 +8,7 @@ import subprocess
 import requests
 from django.conf import settings
 from django.contrib.auth import authenticate, login, logout
+from django.db.models import Prefetch
 from django.http import Http404, HttpResponse, StreamingHttpResponse
 from django.middleware.csrf import get_token
 from django.shortcuts import get_object_or_404
@@ -18,17 +20,28 @@ from rest_framework import status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
+import socketio
+import threading
+from django.db import close_old_connections, transaction
 
-from .models import Subtitles, Video
+from .models import Subtitles, Video, VideoProgress
 from .serializers import (
     LoginSerializer,
     RegisterSerializer,
     StartProcessingVideoSerializer,
     UserDataSerializer,
+    VideoProgressSerializer,
 )
-from .const import ALLOWED_VIDEO_HOSTS, SUPPORTED_LANGUAGES, SUPPORTED_LANGUAGE_LEVELS
+from .const import ALLOWED_VIDEO_HOSTS, SUPPORTED_LANGUAGES, SUPPORTED_LANGUAGE_LEVELS, SUB_BUFFER_SIZE
 
 logger = logging.getLogger(__name__)
+
+sio = socketio.Client(
+    reconnection=True,
+    logger=False,
+    engineio_logger=False
+)
+
 
 
 def _discard_video(video):
@@ -183,8 +196,31 @@ class StartProcessingVideoView(APIView): # downloads video, extracts audio, and 
                     )
 
                 response.raise_for_status()
+                try:
+                    result = response.json()
+                except ValueError as exc:
+                    raise requests.RequestException(
+                        "The processing service returned invalid JSON."
+                    ) from exc
+
+                if not isinstance(result, dict):
+                    raise requests.RequestException(
+                        "The processing service returned an invalid response."
+                    )
+
+                job_id = result.get("job_id")
+
+                if not isinstance(job_id, str) or not job_id:
+                    raise requests.RequestException("Did not return a valid job_id.")
+                
                 subtitle_request.status = "processing"
                 subtitle_request.save(update_fields=["status"])
+
+                threading.Thread(
+                    target=listen_to_translator,
+                    args=(job_id, subtitle_request.id),
+                    daemon=True,
+                ).start()
 
         except requests.RequestException:
             logger.exception("Could not send audio to the processing service.")
@@ -199,6 +235,7 @@ class StartProcessingVideoView(APIView): # downloads video, extracts audio, and 
                 "video_id": str(video.id),
                 "subtitle_id": str(subtitle_request.id),
                 "subtitle_status": subtitle_request.status,
+                "job_id": job_id,
             },
             status=status.HTTP_201_CREATED,
         )
@@ -222,16 +259,25 @@ class LibraryView(APIView): # returns a list of videos and their subtitles
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        videos = Video.objects.filter(user=request.user).prefetch_related('subtitles')
+        videos = Video.objects.filter(user=request.user).prefetch_related(
+            "subtitles",
+            Prefetch(
+                "viewing_progress",
+                queryset=VideoProgress.objects.filter(user=request.user),
+                to_attr="user_progress",
+            ),
+        )
         video_list = []
         for video in videos:
             subtitles = video.subtitles.all()
+            progress = video.user_progress[0] if video.user_progress else None
             subtitle_info = [
                 {
                     "id": str(subtitle.id),
                     "language": subtitle.language,
                     "language_level": subtitle.language_level,
                     "status": subtitle.status,
+                    "subtitle_url": subtitle.subtitle_file.url if subtitle.subtitle_file else None,
                 }
                 for subtitle in subtitles
             ]
@@ -240,11 +286,59 @@ class LibraryView(APIView): # returns a list of videos and their subtitles
                 "title": video.title,
                 "url": video.url,
                 "video_file": video.video_file.url if video.video_file else None,
+                "duration": video.duration,
                 "uploaded_at": video.uploaded_at,
                 "updated_at": video.updated_at,
+                "progress": {
+                    "current_time": progress.current_time,
+                    "is_completed": progress.is_completed,
+                } if progress else None,
                 "subtitles": subtitle_info,
             })
         return Response(video_list, status=status.HTTP_200_OK)
+
+
+class VideoProgressView(APIView): # returns when user stopped watching the video and duration of the video
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, video_id):
+        video = get_object_or_404(Video, id=video_id, user=request.user)
+        serializer = VideoProgressSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+
+        subtitle = None
+        subtitle_id = data.get("subtitle_id")
+        if subtitle_id is not None:
+            subtitle = get_object_or_404(
+                Subtitles,
+                id=subtitle_id,
+                video=video,
+            )
+
+        with transaction.atomic():
+            duration = data.get("duration")
+            if duration is not None and duration > 0 and duration != video.duration:
+                video.duration = duration
+                video.save(update_fields=["duration"])
+
+            progress, _ = VideoProgress.objects.update_or_create(
+                user=request.user,
+                video=video,
+                defaults={
+                    "current_time": data["current_time"],
+                    "is_completed": data["is_completed"],
+                    "subtitles": subtitle,
+                },
+            )
+        return Response(
+            {
+                "current_time": progress.current_time,
+                "is_completed": progress.is_completed,
+                "duration": video.duration,
+            },
+            status=status.HTTP_200_OK,
+        )
 
 
 class VideoStreamView(APIView):
@@ -366,3 +460,124 @@ class UserDataView(APIView):
         logout(request._request)
         user.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+def listen_to_translator(job_id, subtitle_id): # handles the websocket connection to the AI translator service and writes the received subtitle chunks to a VTT file
+
+    close_old_connections()
+
+    subtitle = Subtitles.objects.get(id=subtitle_id)
+
+    vtt_path = (
+        Path(settings.MEDIA_ROOT)
+        / "subtitles"
+        / f"{subtitle_id}.vtt"
+    )
+
+    vtt_path.parent.mkdir(parents=True, exist_ok=True)
+
+    def to_vtt_time(seconds):
+        milliseconds = round(float(seconds) * 1000)
+
+        hours, remainder = divmod(milliseconds, 3_600_000)
+        minutes, remainder = divmod(remainder, 60_000)
+        seconds, milliseconds = divmod(remainder, 1000)
+
+        return (
+            f"{hours:02}:{minutes:02}:"
+            f"{seconds:02}.{milliseconds:03}"
+        )
+
+    write_lock = threading.Lock()
+    completed = threading.Event()
+
+    with vtt_path.open("w", encoding="utf-8") as file:
+        file.write("WEBVTT\n\n")
+
+    @sio.on("connect")
+    def on_connect():
+        print(f"Connected to translator. Job: {job_id}")
+
+        sio.emit("join_job", {"job_id": job_id})
+
+    @sio.on("subtitle_chunk")
+    def on_subtitle_chunk(message):
+
+        if message.get("job_id") != job_id:
+            return
+
+        chunk = message.get("data", {})
+
+        try:
+            sequence = int(message["sequence"])
+            start_seconds = float(chunk["start"])
+            end_seconds = float(chunk["end"])
+
+            start = to_vtt_time(start_seconds)
+            end = to_vtt_time(end_seconds)
+            text = chunk["text"].strip()
+
+            if not text:
+                return
+
+            with write_lock:
+                with vtt_path.open(
+                    "a",
+                    encoding="utf-8",
+                    newline="\n"
+                ) as file:
+                    file.write(
+                        f"{sequence}\n"
+                        f"{start} --> {end}\n"
+                        f"{text}\n\n"
+                    )
+                    file.flush()
+
+            if end_seconds >= SUB_BUFFER_SIZE and subtitle.status != "ready":
+                subtitle.status = "ready"
+                subtitle.subtitle_file.name = f"subtitles/{subtitle_id}.vtt"
+                subtitle.save(
+                    update_fields=["status", "subtitle_file"]
+                )
+
+        except (KeyError, TypeError, ValueError):
+            logger.exception("Invalid subtitle chunk received.")
+
+    @sio.on("processing_complete")
+    def on_processing_complete(message):
+
+        if message.get("job_id") != job_id:
+            return
+
+        print(f"Whisper processing completed: {job_id}")
+
+        subtitle.status = "completed"
+        subtitle.subtitle_file.name = (
+            f"subtitles/{subtitle_id}.vtt"
+        )
+        subtitle.save(
+            update_fields=["status", "subtitle_file"]
+        )
+
+        completed.set()
+        sio.disconnect()
+
+    try:
+        sio.connect(
+            settings.WEBSOCKET_URL,
+            wait_timeout=30
+        )
+
+        completed.wait()
+
+    except Exception:
+        logger.exception(
+            "Socket.IO connection failed. Job: %s",
+            job_id
+        )
+
+    finally:
+        if sio.connected:
+            sio.disconnect()
+
+        close_old_connections()

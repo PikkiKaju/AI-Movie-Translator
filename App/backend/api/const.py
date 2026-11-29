@@ -20,3 +20,5 @@ ALLOWED_VIDEO_HOSTS = frozenset({
 })
 
 STATUSES = [('pending', 'Pending'), ('processing', 'Processing'), ('ready', 'Ready'),('completed', 'Completed'),('failed', 'Failed')]
+
+SUB_BUFFER_SIZE = 180  # Number of seconds of subtitles to buffer before sending to the client

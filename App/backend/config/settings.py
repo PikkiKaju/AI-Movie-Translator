@@ -137,4 +137,5 @@ CSRF_TRUSTED_ORIGINS = ["http://localhost:5173"]
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
-WHISPER_URL = "http://127.0.0.1:8001/api/process-audio/"
+WHISPER_URL = "http://127.0.0.1:8002/api/process-audio/"
+WEBSOCKET_URL = "ws://127.0.0.1:8002/"

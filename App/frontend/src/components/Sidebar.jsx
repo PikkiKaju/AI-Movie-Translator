@@ -40,7 +40,7 @@ export default function Sidebar({
             <button
               type="button"
               className="icon-button"
-              aria-label="Odśwież bibliotekę"
+              aria-label="Reload Library"
               aria-busy={isRefreshing}
               onClick={onRefresh}
               disabled={isRefreshing}

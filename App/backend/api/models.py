@@ -10,6 +10,7 @@ class Video(models.Model):
     title = models.CharField(max_length=255)
     url = models.TextField()
     video_file = models.FileField(upload_to='videos/', blank=True, null=True)
+    duration = models.FloatField(default=0)
     uploaded_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

@@ -27,6 +27,7 @@ from api.views import (
     StartProcessingVideoView,
     SupportedOptionsView,
     UserDataView,
+    VideoProgressView,
     VideoStreamView,
 )
 
@@ -39,6 +40,7 @@ urlpatterns = [
     path("api/options/", SupportedOptionsView.as_view(), name="supported_options"),
     path("api/library/", LibraryView.as_view(), name="library"),
     path("api/library/<uuid:video_id>/", DeleteLibraryVideoView.as_view(), name="delete_library_video"),
+    path("api/videos/<uuid:video_id>/progress/", VideoProgressView.as_view(), name="video_progress"),
     path("api/videos/<uuid:video_id>/stream/", VideoStreamView.as_view(), name="video_stream"),
     path("api/account/", UserDataView.as_view(), name="account"),
     path("api/user_data/", UserDataView.as_view(), name="user_data"),

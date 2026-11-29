@@ -9,7 +9,7 @@ export default function VideoSettings({
   onToggleSubtitles,
   subtitleUrl,
 }) {
-  const playbackRates = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
+  const playbackRates = [0.25,0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
 
   return (
     <div className="video-settings-menu">
@@ -23,7 +23,7 @@ export default function VideoSettings({
               className={`speed-option ${playbackRate === rate ? "selected" : ""}`}
               onClick={() => onPlaybackRateChange(rate)}
             >
-              {rate === 1 ? "Normal" : `${rate}x`}
+              {`${rate}x`}
             </button>
           ))}
         </div>
@@ -67,7 +67,7 @@ export default function VideoSettings({
 
       {subtitleUrl && (
         <a
-          className="settings-action"
+          className="settings-action settings-action-centered"
           href={subtitleUrl}
           download
         >

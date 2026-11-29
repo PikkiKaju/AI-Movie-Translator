@@ -37,7 +37,11 @@ export default function UploadPage() {
           language: subtitle.language,
           level: subtitle.language_level,
           status: subtitle.status,
-          progress: 0,
+          progress: video.progress?.is_completed
+            ? 100
+            : video.duration > 0 && video.progress
+              ? (video.progress.current_time / video.duration) * 100
+              : 0,
         })),
       );
       setVideos(libraryItems);

@@ -3,3 +3,4 @@ djangorestframework
 django-cors-headers
 requests
 yt-dlp==2026.11.23
+python-socketio

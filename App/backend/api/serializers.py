@@ -1,3 +1,4 @@
+import math
 from urllib.parse import urlsplit
 from django.contrib.auth import get_user_model, password_validation
 from django.core.exceptions import ValidationError as DjangoValidationError
@@ -91,3 +92,20 @@ class StartProcessingVideoSerializer(serializers.Serializer):
         if host not in ALLOWED_VIDEO_HOSTS:
             raise serializers.ValidationError("Invalid video URL. Only YouTube URLs are allowed.")
         return value 
+
+
+class VideoProgressSerializer(serializers.Serializer):
+    current_time = serializers.FloatField(min_value=0)
+    duration = serializers.FloatField(min_value=0, required=False)
+    is_completed = serializers.BooleanField(required=False, default=False)
+    subtitle_id = serializers.UUIDField(required=False, allow_null=True)
+
+    def validate_current_time(self, value):
+        if not math.isfinite(value):
+            raise serializers.ValidationError("Playback position must be a finite number.")
+        return value
+
+    def validate_duration(self, value):
+        if not math.isfinite(value):
+            raise serializers.ValidationError("Video duration must be a finite number.")
+        return value
