@@ -8,11 +8,13 @@ import VideoSettings from "../components/VideoSettings";
 import "../styles/watch.css";
 
 export default function WatchPage() {
-  const { videoId, subtitleId } = useParams();
+  const { videoId, subtitleId, status } = useParams();
   const navigate = useNavigate();
 
   const videoRef = useRef(null);
   const controlsTimeoutRef = useRef(null);
+  const liveTrackRef = useRef(null);
+  const receivedCuesRef = useRef(new Set());
 
   const [video, setVideo] = useState(null);
   const [subtitle, setSubtitle] = useState(null);
@@ -98,24 +100,130 @@ export default function WatchPage() {
   }, []);
 
   useEffect(() => {
-    const track = videoRef.current?.textTracks?.[0];
-    if (!track) {
-      setActiveSubtitleText("");
-      return undefined;
-    }
+    const player = videoRef.current;
 
-    track.mode = "hidden";
+    if (!player || !subtitle) return;
+
+    const liveTrack = player.addTextTrack(
+      "subtitles",
+      "Live subtitles",
+      subtitle.language || ""
+    );
+
+    liveTrack.mode = "hidden";
+    liveTrackRef.current = liveTrack;
+
+    const tracks = Array.from(player.textTracks);
+
+    tracks.forEach((track) => {
+      track.mode = "hidden";
+    });
+
+    const allTracks = [...tracks, liveTrack];
+
     const updateActiveCues = () => {
-      const cues = track.activeCues;
-      setActiveSubtitleText(
-        cues ? Array.from(cues).map((cue) => cue.text).filter(Boolean).join("\n") : "",
+      const activeCues = allTracks.flatMap((track) =>
+        track.activeCues ? Array.from(track.activeCues) : []
       );
+
+      const uniqueTexts = [
+        ...new Set(
+          activeCues
+            .map((cue) => cue.text?.trim())
+            .filter(Boolean)
+        ),
+      ];
+
+      setActiveSubtitleText(uniqueTexts.join("\n"));
     };
 
+    allTracks.forEach((track) => {
+      track.addEventListener("cuechange", updateActiveCues);
+    });
+
     updateActiveCues();
-    track.addEventListener("cuechange", updateActiveCues);
-    return () => track.removeEventListener("cuechange", updateActiveCues);
-  }, [subtitle?.subtitle_url]);
+
+    return () => {
+      allTracks.forEach((track) => {
+        track.removeEventListener("cuechange", updateActiveCues);
+      });
+
+      liveTrackRef.current = null;
+      receivedCuesRef.current.clear();
+    };
+  }, [subtitle?.id]);
+
+  useEffect(() => {
+    if (!subtitleId) return;
+    if (status === "completed") return;
+
+    const eventSource = new EventSource(
+      `/api/subtitles/${subtitleId}/realtime/`,
+      { withCredentials: true }
+    );
+
+    eventSource.onmessage = (event) => {
+      const data = JSON.parse(event.data);
+
+      if (data.type === "subtitle_chunk") {
+        const track = liveTrackRef.current;
+
+        if (!track) {
+          console.warn("Live subtitle track is not ready.");
+          return;
+        }
+
+        const start = Number(data.start);
+        const end = Number(data.end);
+        const text = String(data.text ?? "");
+
+        if (
+          !Number.isFinite(start) ||
+          !Number.isFinite(end) ||
+          start < 0 ||
+          end <= start ||
+          !text.trim()
+        ) {
+          console.warn("Invalid subtitle chunk:", data);
+          return;
+        }
+
+        const cueKey = data.sequence ?? `${start}-${end}-${text}`;
+
+        if (receivedCuesRef.current.has(cueKey)) {
+          return;
+        }
+
+        const cue = new VTTCue(start, end, text);
+
+        track.addCue(cue);
+        receivedCuesRef.current.add(cueKey);
+
+        console.log("Added live subtitle:", cue);
+      }
+
+      if (data.type === "processing_complete") {
+        console.log("Generating subtitles complete.");
+        setTimeout(() => {
+          eventSource.close();
+        }, 1000);
+      }
+
+      if (data.type === "error") {
+        console.error(data.message);
+        eventSource.close();
+      }
+    };
+
+    eventSource.onerror = (error) => {
+      console.error("SSE connection error:", error);
+      eventSource.close();
+    };
+
+    return () => {
+      eventSource.close();
+    };
+  }, [subtitleId, status]);
 
   const togglePlay = useCallback(() => {
     const player = videoRef.current;

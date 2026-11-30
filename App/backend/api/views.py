@@ -23,6 +23,10 @@ from rest_framework.views import APIView
 import socketio
 import threading
 from django.db import close_old_connections, transaction
+import queue
+import json
+from django.http import StreamingHttpResponse
+from django.contrib.auth.decorators import login_required
 
 from .models import Subtitles, Video, VideoProgress
 from .serializers import (
@@ -43,8 +47,15 @@ sio = socketio.Client(
 )
 
 subtitle_file_lock = threading.Lock()
+subtitle_queues = {}
+subtitle_queues_lock = threading.Lock()
 
+def publish_subtitle_event(subtitle_id, event):
+    with subtitle_queues_lock:
+        event_queue = subtitle_queues.get(str(subtitle_id))
 
+    if event_queue is not None:
+        event_queue.put(event)
 
 class RegisterView(APIView):
     permission_classes = [AllowAny]
@@ -185,7 +196,7 @@ def process_video_job(video_id, subtitle_id):
         subtitle_request.save(update_fields=["status"])
         threading.Thread(
             target=listen_to_translator,
-            args=(job_id, subtitle_request.id),
+            args=(job_id, subtitle_request.id, subtitle_queues),
             daemon=True,
         ).start()
     except Exception:
@@ -477,7 +488,48 @@ class UserDataView(APIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
-def listen_to_translator(job_id, subtitle_id): # handles the websocket connection to the AI translator service and writes the received subtitle chunks to a VTT file
+@login_required
+def real_time_subs_view(request, subtitle_id):
+    subtitle = get_object_or_404(
+        Subtitles,
+        id=subtitle_id,
+        video__user=request.user,
+    )
+
+    event_queue = queue.Queue()
+
+    with subtitle_queues_lock:
+        subtitle_queues[str(subtitle_id)] = event_queue
+
+    def stream():
+        try:
+            while True:
+                try:
+                    message = event_queue.get(timeout=15)
+                except queue.Empty:
+                    yield ": keep-alive\n\n"
+                    continue
+
+                if message is None:
+                    break
+
+                yield f"data: {json.dumps(message)}\n\n"
+
+        finally:
+            with subtitle_queues_lock:
+                if subtitle_queues.get(str(subtitle_id)) is event_queue:
+                    subtitle_queues.pop(str(subtitle_id), None)
+
+    response = StreamingHttpResponse(
+        stream(),
+        content_type="text/event-stream",
+    )
+    response["Cache-Control"] = "no-cache"
+    response["X-Accel-Buffering"] = "no"
+
+    return response
+
+def listen_to_translator(job_id, subtitle_id, event_queue): # handles the websocket connection to the AI translator service and writes the received subtitle chunks to a VTT file
 
     close_old_connections()
 
@@ -573,6 +625,14 @@ def listen_to_translator(job_id, subtitle_id): # handles the websocket connectio
                     update_fields=["status", "subtitle_file"]
                 )
 
+            publish_subtitle_event(subtitle_id, {
+                "type": "subtitle_chunk",
+                "sequence": sequence,
+                "start": start_seconds,
+                "end": end_seconds,
+                "text": text,
+            })
+
         except (KeyError, TypeError, ValueError):
             logger.exception("Invalid subtitle chunk received.")
 
@@ -588,13 +648,18 @@ def listen_to_translator(job_id, subtitle_id): # handles the websocket connectio
 
         print(f"Translation processing completed: {job_id}")
 
-        subtitle.status = "completed"
-        subtitle.subtitle_file.name = (
-            f"subtitles/{subtitle_id}.vtt"
+        updated = Subtitles.objects.filter(
+            id=subtitle_id
+        ).update(
+            status="completed",
+            subtitle_file=f"subtitles/{subtitle_id}.vtt"
         )
-        subtitle.save(
-            update_fields=["status", "subtitle_file"]
-        )
+
+        publish_subtitle_event(subtitle_id, {
+            "type": "processing_complete"
+        })
+
+        publish_subtitle_event(subtitle_id, None)
 
         completed.set()
         sio.disconnect()
@@ -615,6 +680,13 @@ def listen_to_translator(job_id, subtitle_id): # handles the websocket connectio
         Subtitles.objects.filter(id=subtitle_id).exclude(status="completed").update(
             status="failed"
         )
+
+        publish_subtitle_event(subtitle_id, {
+            "type": "error",
+            "message": "Translation failed"
+        })
+
+        publish_subtitle_event(subtitle_id, None)
 
     finally:
         if sio.connected:

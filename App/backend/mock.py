@@ -49,7 +49,7 @@ def simulate_processing(job_id):
 
     for index, chunk in enumerate(subtitle_chunks):
 
-        time.sleep(4)
+        time.sleep(1) if index < 4 else time.sleep(3) if index == 4 else time.sleep(1)
 
         message = {
             "job_id": job_id,
@@ -66,11 +66,12 @@ def simulate_processing(job_id):
 
     with jobs_lock:
         jobs[job_id]["complete"] = True
-        socketio.emit(
-            "processing_complete",
-            {"job_id": job_id},
-            room=job_id
-        )
+        message = {
+            "job_id": job_id,
+        }
+        socketio.emit("processing_complete", message, room=job_id)
+
+        print("completed")
 
 
 @app.route("/api/process-audio/", methods=["POST"])

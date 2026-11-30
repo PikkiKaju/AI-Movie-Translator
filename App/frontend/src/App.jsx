@@ -17,7 +17,7 @@ export default function App() {
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/upload" element={<UploadPage />} />
         <Route path="/account" element={<AccountPage />} />
-        <Route path="/player/:videoId/:subtitleId" element={<Player />} />
+        <Route path="/player/:videoId/:subtitleId/:status" element={<Player />} />
 
         <Route path="/" element={<Navigate to="/login" replace />} />
         <Route path="*" element={<Navigate to="/login" replace />} />

@@ -21,7 +21,7 @@ export default function LibraryTile({
   const navigate = useNavigate();
 
   function handlePlay() {
-    navigate(`/player/${videoId}/${subtitleId}`);
+    navigate(`/player/${videoId}/${subtitleId}/${status}`);
   }
 
   function handleDelete() {

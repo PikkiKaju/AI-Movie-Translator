@@ -29,6 +29,7 @@ from api.views import (
     UserDataView,
     VideoProgressView,
     VideoStreamView,
+    real_time_subs_view,
 )
 
 urlpatterns = [
@@ -44,9 +45,7 @@ urlpatterns = [
     path("api/videos/<uuid:video_id>/stream/", VideoStreamView.as_view(), name="video_stream"),
     path("api/account/", UserDataView.as_view(), name="account"),
     path("api/user_data/", UserDataView.as_view(), name="user_data"),
-    #path("api/get_video_processing_status/", GetVideoProcessingStatusView.as_view(), name="get_video_processing_status"),
-    #path("api/play_video/", PlayVideoView.as_view(), name="play_video"),
-    #path("api/manage_video/", ManageVideoView.as_view(), name="edit_video"),
+    path("api/subtitles/<uuid:subtitle_id>/realtime/",  real_time_subs_view, name="get_real_time_subs"),
 ]
 
 if settings.DEBUG:
