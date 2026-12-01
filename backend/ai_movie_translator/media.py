@@ -15,8 +15,11 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
 
+from ai_movie_translator.background import WorkQueue
 from ai_movie_translator.database import Base
 from ai_movie_translator.media_probe import InvalidMediaError, MediaProbeUnavailableError, probe_mp4
+from ai_movie_translator.youtube.db import YouTubeDownload
+from ai_movie_translator.youtube.download import normalize_youtube_url
 
 router = APIRouter(prefix="/api/media", tags=["media"])
 
@@ -35,6 +38,16 @@ class MediaInfo(BaseModel):
     status: Literal["ready"] = "ready"
     duration: float
     playback_url: str
+
+
+class YouTubeRequest(BaseModel):
+    url: str
+
+
+class DownloadInfo(BaseModel):
+    media_id: UUID
+    status: Literal["queued", "downloading", "failed"]
+    error: str | None = None
 
 
 def _copy_upload(source: BinaryIO, destination: Path) -> None:
@@ -108,8 +121,35 @@ async def upload_media(request: Request, file: Annotated[UploadFile, File()]) ->
     return _describe(request, media)
 
 
+@router.post("/from-url", status_code=status.HTTP_202_ACCEPTED)
+async def queue_download(request: Request, body: YouTubeRequest) -> DownloadInfo:
+    """Queue an individual YouTube video and return its future media ID."""
+    try:
+        url = normalize_youtube_url(body.url)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+        ) from exc
+
+    engine = cast(AsyncEngine, request.state.database_engine)
+    queue = cast(WorkQueue, request.state.work_queue)
+    media_id = uuid4()
+    async with AsyncSession(engine) as session:
+        session.add(YouTubeDownload(id=media_id, url=url, status="queued"))
+        await session.commit()
+    queue.put_nowait(("youtube", media_id))
+    return DownloadInfo(media_id=media_id, status="queued")
+
+
 @router.get("/{media_id}")
-async def get_media(request: Request, media_id: UUID) -> MediaInfo:
+async def get_media(request: Request, media_id: UUID) -> MediaInfo | DownloadInfo:
+    """Report download progress or return metadata for a playable video."""
+    engine = cast(AsyncEngine, request.state.database_engine)
+    async with AsyncSession(engine) as session:
+        download = await session.get(YouTubeDownload, media_id)
+        if download is not None and download.status != "ready":
+            return DownloadInfo(media_id=media_id, status=download.status, error=download.error)
+
     media, _ = await load_video(request, media_id)
     return _describe(request, media)
 

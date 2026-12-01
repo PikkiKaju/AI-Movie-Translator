@@ -1,6 +1,5 @@
 """Process caption jobs and commit subtitle batches in playback order."""
 
-import asyncio
 import json
 import logging
 from collections.abc import Awaitable, Callable, Sequence
@@ -58,34 +57,29 @@ async def interrupt_caption_jobs(engine: AsyncEngine) -> None:
         )
 
 
-async def run_caption_worker(
-    engine: AsyncEngine,
+async def process_caption_job(
+    sessions: async_sessionmaker[AsyncSession],
     media_dir: Path,
-    queue: asyncio.Queue[UUID],
     pipeline: CaptionPipeline,
+    job_id: UUID,
 ) -> None:
-    """Run one job at a time and keep processing later jobs after a failure."""
-    sessions = async_sessionmaker(engine, expire_on_commit=False)
-    while True:
-        job_id = await queue.get()
+    """Run a caption job and record its failure for clients and retries."""
+    try:
+        await _process_job(sessions, media_dir, job_id, pipeline)
+    except Exception as exc:
+        _logger.exception("Caption job %s failed", job_id)
+        if isinstance(exc, (AudioExtractionError, LLMRequestError, LLMResponseError)):
+            reason = str(exc)
+        else:
+            reason = "Caption processing failed."
         try:
-            await _process_job(sessions, media_dir, job_id, pipeline)
-        except Exception as exc:
-            _logger.exception("Caption job %s failed", job_id)
-            if isinstance(exc, (AudioExtractionError, LLMRequestError, LLMResponseError)):
-                reason = str(exc)
-            else:
-                reason = "Caption processing failed."
-            try:
-                async with sessions.begin() as session:
-                    job = await session.get(CaptionJob, job_id)
-                    if job is not None:
-                        job.status = "failed"
-                        job.error = reason
-            except SQLAlchemyError:
-                _logger.exception("Could not record failure for caption job %s", job_id)
-        finally:
-            queue.task_done()
+            async with sessions.begin() as session:
+                job = await session.get(CaptionJob, job_id)
+                if job is not None:
+                    job.status = "failed"
+                    job.error = reason
+        except SQLAlchemyError:
+            _logger.exception("Could not record failure for caption job %s", job_id)
 
 
 async def _process_job(
@@ -108,7 +102,7 @@ async def _process_job(
     tail: list[TranscriptCue] = []
     preceding_context: list[str] = []
     next_cue_id = 1
-    
+
     with TemporaryDirectory(prefix="ai-movie-captions-") as temporary_dir:
         audio_path = Path(temporary_dir) / "slice.mp3"
         for window in audio_windows(media.duration):

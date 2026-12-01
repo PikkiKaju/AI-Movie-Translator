@@ -9,7 +9,7 @@ w katalogu głównym repozytorium:
 
 ```console
 uv sync --locked
-uv run uvicorn ai_movie_translator.main:create_app --factory
+uv run uvicorn ai_movie_translator.main:create_app --factory --port 8002
 ```
 
 Otwórz [endpoint `/api/health`](http://127.0.0.1:8000/api/health), aby sprawdzić, czy serwer może
@@ -31,6 +31,20 @@ Odpowiedź `201` zawiera identyfikator `media_id`, czas trwania w sekundach i `p
 Endpoint `GET /api/media/{media_id}` zwraca metadane filmu. Otwórz `playback_url` w przeglądarce
 pod tym samym adresem serwera, aby odtworzyć film. Endpoint odtwarzania obsługuje nagłówek `Range`,
 więc odtwarzacz może przewijać do wybranego miejsca. Pliki są zapisywane lokalnie w `data/videos/`.
+
+## Dodawanie filmów z YouTube z yt-dlp
+
+Endpoint `POST /api/media/from-url` przyjmuje link HTTPS do pojedynczego filmu, w tym YouTube
+Shorts i skrócone linki `youtu.be`. Podstaw identyfikator filmu w miejscu `VIDEO_ID`.
+
+```console
+curl -H "Content-Type: application/json" -d '{"url":"https://www.youtube.com/watch?v=VIDEO_ID"}' http://127.0.0.1:8000/api/media/from-url
+```
+
+Odpowiedź `202` zawiera `media_id` i stan `queued`. Sprawdzaj `GET /api/media/{media_id}`.
+Stan `downloading` oznacza pobieranie lub przygotowywanie MP4, `ready` zawiera `playback_url`
+i czas trwania, a `failed` zawiera opis błędu w polu `error`. Po uzyskaniu stanu `ready`
+możesz odtwarzać film i utworzyć zadanie napisów tak samo jak dla przesłanego pliku MP4.
 
 ## Zadania generowania napisów i strumień SSE
 

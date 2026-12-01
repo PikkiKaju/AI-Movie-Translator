@@ -11,6 +11,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
+from ai_movie_translator.background import WorkQueue
 from ai_movie_translator.caption.db import CaptionBatch, CaptionJob
 from ai_movie_translator.media import load_video
 from ai_movie_translator.simplifier import CEFRLevel
@@ -56,7 +57,7 @@ async def start_job(request: Request, media_id: UUID, body: JobRequest) -> JobSn
     """Queue caption generation or reuse a job for the same media and level."""
     await load_video(request, media_id)
     engine = cast(AsyncEngine, request.state.database_engine)
-    queue = cast(asyncio.Queue[UUID], request.state.caption_queue)
+    queue = cast(WorkQueue, request.state.work_queue)
     lock = cast(asyncio.Lock, request.state.caption_job_lock)
     pipeline_key = cast(str, request.state.caption_pipeline_key)
 
@@ -84,7 +85,7 @@ async def start_job(request: Request, media_id: UUID, body: JobRequest) -> JobSn
         )
         session.add(job)
         await session.commit()
-        queue.put_nowait(job.id)
+        queue.put_nowait(("caption", job.id))
         return _snapshot(job)
 
 
