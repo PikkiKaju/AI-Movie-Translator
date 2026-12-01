@@ -32,6 +32,32 @@ Endpoint `GET /api/media/{media_id}` zwraca metadane filmu. Otwórz `playback_ur
 pod tym samym adresem serwera, aby odtworzyć film. Endpoint odtwarzania obsługuje nagłówek `Range`,
 więc odtwarzacz może przewijać do wybranego miejsca. Pliki są zapisywane lokalnie w `data/videos/`.
 
+## Zadania generowania napisów i strumień SSE
+
+Do procesowania audio potrzebny jest `ffmpeg` - sprawdź, czy masz go zainstalowanego przez 
+`ffmpeg -version`, jeśli nie - zainstaluj. 
+Backend wycina z filmu 45-sekundowe fragmenty audio z dodatkowym marginesem do 3 sekund po obu stronach. 
+
+Po przesłaniu filmu podstaw jego `media_id` w poniższym adresie i utwórz zadanie.
+
+```console
+curl -H "Content-Type: application/json" -d '{"target_cefr":"A2"}' http://127.0.0.1:8000/api/media/MEDIA_ID/jobs
+```
+
+Odpowiedź `202` zawiera identyfikator `job_id`. Domyślny język to `en`.
+
+- `GET /api/jobs/{job_id}` zwraca stan zadania, `ready_through` i liczbę kwestii powyżej celu.
+  `ready_through` to czas filmu w sekundach, do którego napisy są gotowe. Zwiększa się również
+  po przetworzeniu fragmentów bez dialogu.
+- `GET /api/jobs/{job_id}/events` przesyła zdarzenia SSE. Pole `type` przyjmuje wartość
+  `subtitle_chunk`, `processing_complete` lub `processing_failed`. Każda paczka `subtitle_chunk`
+  ma identyfikator SSE, numer `sequence`, `ready_through` i tablicę `cues` z czasami względem filmu.
+- Po wznowieniu połączenia nagłówek `Last-Event-ID` wskazuje ostatnią odebraną paczkę. Przeglądarka
+  ustawia go przy ponownym połączeniu przez `EventSource`. Zamknij `EventSource` po zdarzeniu
+  końcowym. W terminalu strumień można podejrzeć poleceniem `curl -N` z adresem endpointu zdarzeń.
+- Wybór kolejnego poziomu CEFR dla tego samego filmu wykorzystuje zapisane fragmenty transkrypcji.
+  Po błędzie lub przerwaniu przetwarzania utwórz nowe zadanie dla tego samego filmu i poziomu.
+
 ## Upraszczanie napisów
 
 Klient korzysta z endpointu Chat Completions. Wybierz model obsługujący odpowiedzi według schematu

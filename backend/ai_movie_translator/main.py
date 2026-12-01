@@ -1,23 +1,44 @@
 """FastAPI application and database readiness check."""
 
+import asyncio
 from collections.abc import AsyncGenerator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 from typing import Literal, cast
+from uuid import UUID
 
 from fastapi import FastAPI, HTTPException, Request, status
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from ai_movie_translator.caption.api import router as caption_router
+from ai_movie_translator.caption.mocks import MockRewriteClient, mock_classify, mock_transcribe
+from ai_movie_translator.caption.worker import (
+    CaptionPipeline,
+    interrupt_caption_jobs,
+    run_caption_worker,
+)
 from ai_movie_translator.database import DEFAULT_DATABASE_PATH, Base, create_database_engine
 from ai_movie_translator.media import router as media_router
+from ai_movie_translator.simplifier import SubtitleSimplifier
 
 
-def create_app(database_path: Path | None = None, *, media_dir: Path | None = None) -> FastAPI:
+def create_app(
+    database_path: Path | None = None,
+    *,
+    media_dir: Path | None = None,
+    caption_pipeline: CaptionPipeline | None = None,
+) -> FastAPI:
     """Create an app with its own SQLite database and media directory."""
     path = database_path if database_path is not None else DEFAULT_DATABASE_PATH
     media_path = (media_dir if media_dir is not None else path.parent / "videos").resolve()
+    pipeline = caption_pipeline or CaptionPipeline(
+        key="mock",
+        transcribe=mock_transcribe,
+        classify=mock_classify,
+        simplifier=SubtitleSimplifier(MockRewriteClient(), mock_classify),
+    )
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncGenerator[dict[str, object], None]:
@@ -26,12 +47,28 @@ def create_app(database_path: Path | None = None, *, media_dir: Path | None = No
             async with engine.begin() as connection:
                 await connection.run_sync(Base.metadata.create_all)
             media_path.mkdir(parents=True, exist_ok=True)
-            yield {"database_engine": engine, "media_directory": media_path}
+            await interrupt_caption_jobs(engine)
+            queue = asyncio.Queue[UUID]()
+            worker = asyncio.create_task(run_caption_worker(engine, media_path, queue, pipeline))
+            try:
+                yield {
+                    "database_engine": engine,
+                    "media_directory": media_path,
+                    "caption_queue": queue,
+                    "caption_job_lock": asyncio.Lock(),
+                    "caption_pipeline_key": pipeline.key,
+                }
+            finally:
+                worker.cancel()
+                with suppress(asyncio.CancelledError):
+                    await worker
+                await interrupt_caption_jobs(engine)
         finally:
             await engine.dispose()
 
     app = FastAPI(title="AI Movie Translator", lifespan=lifespan)
     app.include_router(media_router)
+    app.include_router(caption_router)
 
     @app.get("/api/health")
     async def health(request: Request) -> dict[str, Literal["ok"]]:

@@ -50,17 +50,22 @@ def _describe(request: Request, media: Media) -> MediaInfo:
     )
 
 
-async def _load_video(request: Request, media_id: UUID) -> tuple[Media, Path]:
+def video_path_for(directory: Path, media_id: UUID) -> Path:
+    return directory / f"{media_id}.mp4"
+
+
+async def load_video(request: Request, media_id: UUID) -> tuple[Media, Path]:
+    """Resolve metadata and storage for a playable video."""
     engine = cast(AsyncEngine, request.state.database_engine)
     directory = cast(Path, request.state.media_directory)
 
     async with AsyncSession(engine) as session:
         media = await session.get(Media, media_id)
 
-    video_path = directory / f"{media_id}.mp4"
+    video_path = video_path_for(directory, media_id)
     if media is None or not await run_in_threadpool(video_path.is_file):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Video not found.")
-    
+
     return media, video_path
 
 
@@ -70,7 +75,7 @@ async def upload_media(request: Request, file: Annotated[UploadFile, File()]) ->
     engine = cast(AsyncEngine, request.state.database_engine)
     directory = cast(Path, request.state.media_directory)
     media_id = uuid4()
-    video_path = directory / f"{media_id}.mp4"
+    video_path = video_path_for(directory, media_id)
 
     try:
         # Stage the upload on the same filesystem so publishing the validated file is atomic.
@@ -105,12 +110,12 @@ async def upload_media(request: Request, file: Annotated[UploadFile, File()]) ->
 
 @router.get("/{media_id}")
 async def get_media(request: Request, media_id: UUID) -> MediaInfo:
-    media, _ = await _load_video(request, media_id)
+    media, _ = await load_video(request, media_id)
     return _describe(request, media)
 
 
 @router.get("/{media_id}/video", name="media_video", response_class=FileResponse)
 @router.head("/{media_id}/video", include_in_schema=False, response_class=FileResponse)
 async def get_video(request: Request, media_id: UUID) -> FileResponse:
-    _, video_path = await _load_video(request, media_id)
+    _, video_path = await load_video(request, media_id)
     return FileResponse(video_path, media_type="video/mp4")
