@@ -9,6 +9,7 @@ dependencies = [
     "fastapi>=0.165,<1",
     "httpx2>=2,<3",
     "pydantic>=2.10,<3",
+    "python-multipart>=0.0.20,<1",
     "sqlalchemy>=2.0,<2.1",
     "uvicorn>=0.34,<1",
 ]
