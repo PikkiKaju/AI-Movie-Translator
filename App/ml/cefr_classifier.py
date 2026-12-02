@@ -4,7 +4,7 @@ from transformers import (
     AutoTokenizer,
 )
 
-from .config import CEFR_MODEL_ID, HF_TOKEN
+from config import CEFR_MODEL_ID, HF_TOKEN
 
 
 class CEFRClassifier:

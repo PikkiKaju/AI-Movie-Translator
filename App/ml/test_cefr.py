@@ -1,4 +1,4 @@
-from App.ml.cefr_classifier import CEFRClassifier
+from cefr_classifier import CEFRClassifier
 
 
 def main():
