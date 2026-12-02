@@ -1,0 +1,4 @@
+$kind: http-request
+name: Get media video
+url: '{{base_url}}/api/media/{{media_id}}/video'
+method: GET

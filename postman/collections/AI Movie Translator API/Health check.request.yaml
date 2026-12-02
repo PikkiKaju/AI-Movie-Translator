@@ -1,0 +1,4 @@
+$kind: http-request
+name: Health check
+url: '{{base_url}}/api/health'
+method: GET

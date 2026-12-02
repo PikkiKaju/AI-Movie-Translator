@@ -1,0 +1,20 @@
+$kind: http-request
+name: Start caption job
+url: '{{base_url}}/api/media/{{media_id}}/jobs'
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "target_cefr": "B1",
+      "language": "en"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      if (pm.response.code === 202) {
+        pm.collectionVariables.set('job_id', pm.response.json().job_id);
+      }
+    language: text/javascript

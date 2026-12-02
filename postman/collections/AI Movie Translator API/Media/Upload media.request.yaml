@@ -1,0 +1,18 @@
+$kind: http-request
+name: Upload media
+url: '{{base_url}}/api/media'
+method: POST
+body:
+  type: formdata
+  content:
+    - type: file
+      key: file
+      src:
+        - /home/igor/Downloads/file_example_MP4_480_1_5MG.mp4
+scripts:
+  - type: afterResponse
+    code: |-
+      if (pm.response.code === 201) {
+        pm.collectionVariables.set('media_id', pm.response.json().media_id);
+      }
+    language: text/javascript

@@ -1,1 +1,128 @@
-# AI-Movie-Translator
+# Backend AI-Movie-Translator
+
+Lokalny backend do generowania napisów do filmów dostosowanych do wybranego poziomu CEFR.
+
+## Uruchamianie backendu
+
+Zainstaluj uv (https://docs.astral.sh/uv/getting-started/installation/) i uruchom poniższe polecenia
+w katalogu głównym repozytorium:
+
+```console
+uv sync --locked
+uv run uvicorn ai_movie_translator.main:create_app --factory --port 8002
+```
+
+Otwórz [endpoint `/api/health`](http://127.0.0.1:8000/api/health), aby sprawdzić, czy serwer może
+wykonać zapytanie do SQLite. Jeśli baza jest dostępna, serwer zwróci `{"status":"ok"}`.
+Aplikacja przygotowuje plik bazy danych `data/app.sqlite3` przy uruchomieniu.
+
+## Przesyłanie i odtwarzanie filmów
+
+Zainstaluj [FFmpeg](https://ffmpeg.org/download.html) i sprawdź dostępność `ffprobe` poleceniem
+`ffprobe -version`. API przyjmuje pliki MP4 z obrazem H.264 i dźwiękiem AAC.
+
+Po uruchomieniu backendu prześlij plik w polu `file`. W PowerShell użyj polecenia `curl.exe`.
+
+```console
+curl -F "file=@film.mp4" http://127.0.0.1:8000/api/media
+```
+
+Odpowiedź `201` zawiera identyfikator `media_id`, czas trwania w sekundach i `playback_url`.
+Endpoint `GET /api/media/{media_id}` zwraca metadane filmu. Otwórz `playback_url` w przeglądarce
+pod tym samym adresem serwera, aby odtworzyć film. Endpoint odtwarzania obsługuje nagłówek `Range`,
+więc odtwarzacz może przewijać do wybranego miejsca. Pliki są zapisywane lokalnie w `data/videos/`.
+
+## Dodawanie filmów z YouTube z yt-dlp
+
+Endpoint `POST /api/media/from-url` przyjmuje link HTTPS do pojedynczego filmu, w tym YouTube
+Shorts i skrócone linki `youtu.be`. Podstaw identyfikator filmu w miejscu `VIDEO_ID`.
+
+```console
+curl -H "Content-Type: application/json" -d '{"url":"https://www.youtube.com/watch?v=VIDEO_ID"}' http://127.0.0.1:8000/api/media/from-url
+```
+
+Odpowiedź `202` zawiera `media_id` i stan `queued`. Sprawdzaj `GET /api/media/{media_id}`.
+Stan `downloading` oznacza pobieranie lub przygotowywanie MP4, `ready` zawiera `playback_url`
+i czas trwania, a `failed` zawiera opis błędu w polu `error`. Po uzyskaniu stanu `ready`
+możesz odtwarzać film i utworzyć zadanie napisów tak samo jak dla przesłanego pliku MP4.
+
+## Zadania generowania napisów i strumień SSE
+
+Do procesowania audio potrzebny jest `ffmpeg` - sprawdź, czy masz go zainstalowanego przez 
+`ffmpeg -version`, jeśli nie - zainstaluj. 
+Backend wycina z filmu 45-sekundowe fragmenty audio z dodatkowym marginesem do 3 sekund po obu stronach. 
+
+Po przesłaniu filmu podstaw jego `media_id` w poniższym adresie i utwórz zadanie.
+
+```console
+curl -H "Content-Type: application/json" -d '{"target_cefr":"A2"}' http://127.0.0.1:8000/api/media/MEDIA_ID/jobs
+```
+
+Odpowiedź `202` zawiera identyfikator `job_id`. Domyślny język to `en`.
+
+- `GET /api/jobs/{job_id}` zwraca stan zadania, `ready_through` i liczbę kwestii powyżej celu.
+  `ready_through` to czas filmu w sekundach, do którego napisy są gotowe. Zwiększa się również
+  po przetworzeniu fragmentów bez dialogu.
+- `GET /api/jobs/{job_id}/events` przesyła zdarzenia SSE. Pole `type` przyjmuje wartość
+  `subtitle_chunk`, `processing_complete` lub `processing_failed`. Każda paczka `subtitle_chunk`
+  ma identyfikator SSE, numer `sequence`, `ready_through` i tablicę `cues` z czasami względem filmu.
+- Po wznowieniu połączenia nagłówek `Last-Event-ID` wskazuje ostatnią odebraną paczkę. Przeglądarka
+  ustawia go przy ponownym połączeniu przez `EventSource`. Zamknij `EventSource` po zdarzeniu
+  końcowym. W terminalu strumień można podejrzeć poleceniem `curl -N` z adresem endpointu zdarzeń.
+- Wybór kolejnego poziomu CEFR dla tego samego filmu wykorzystuje zapisane fragmenty transkrypcji.
+  Po błędzie lub przerwaniu przetwarzania utwórz nowe zadanie dla tego samego filmu i poziomu.
+
+## Upraszczanie napisów
+
+Klient korzysta z endpointu Chat Completions. Wybierz model obsługujący odpowiedzi według schematu
+JSON i ustaw parametr `provider`.
+
+| Dostawca | `provider` | Domyślny `base_url` | `api_key` |
+| --- | --- | --- | --- |
+| LM Studio | `lm_studio` (domyślnie) | `http://127.0.0.1:1234/v1` | Opcjonalny |
+| OpenAI | `openai` | `https://api.openai.com/v1` | Wymagany |
+| OpenRouter | `openrouter` | `https://openrouter.ai/api/v1` | Wymagany |
+
+W LM Studio uruchom lokalny serwer i załaduj model.
+
+W przypadku OpenAI lub OpenRouter podaj odpowiedni `provider`, model i klucz w argumencie `api_key`.
+Klucz możesz pobrać ze zmiennej środowiskowej `OPENAI_API_KEY` lub `OPENROUTER_API_KEY`.
+
+Moduł `ai_movie_translator.simplifier` przyjmuje angielskie kwestie z czasami w sekundach,
+poziomem źródłowym i wybranym poziomem docelowym. Przepisuje jedynie trudniejsze kwestie,
+zachowując identyfikatory, czasy i kolejność. Klasyfikator sprawdza przeredagowany tekst.
+Pole `above_target` wskazuje kwestie, które według klasyfikatora nadal przekraczają cel.
+
+Poniższy przykład można uruchomić przez `uv run python przyklad.py` po zapisaniu go w pliku.
+Stała ocena `A2` w tym przykładzie służy wyłącznie do sprawdzenia połączenia z LM Studio.
+
+```python
+import asyncio
+from collections.abc import Sequence
+
+from httpx2 import AsyncClient
+
+from ai_movie_translator.llm_client import ChatCompletionsClient
+from ai_movie_translator.simplifier import CEFRLevel, SourceCue, SubtitleSimplifier
+
+
+async def classify(texts: Sequence[str]) -> list[CEFRLevel]:
+    return [CEFRLevel.A2 for _ in texts]
+
+
+async def main() -> None:
+    cue = SourceCue(
+        id=1,
+        start=0.0,
+        end=3.0,
+        text="The departure was postponed due to unforeseen circumstances.",
+        source_level=CEFRLevel.B2,
+    )
+    async with AsyncClient(timeout=60) as http:
+        client = ChatCompletionsClient(http, model="identyfikator-modelu")
+        result = await SubtitleSimplifier(client, classify).simplify([cue], CEFRLevel.A2)
+        print(result[0].model_dump_json())
+
+
+asyncio.run(main())
+```

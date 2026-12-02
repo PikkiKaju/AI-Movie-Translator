@@ -1,0 +1,4 @@
+$kind: http-request
+name: Get job
+url: '{{base_url}}/api/jobs/{{job_id}}'
+method: GET
