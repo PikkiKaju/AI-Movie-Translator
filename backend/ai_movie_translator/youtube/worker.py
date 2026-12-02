@@ -14,7 +14,7 @@ from sqlalchemy import update
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
-from ai_movie_translator.media import Media, video_path_for
+from ai_movie_translator.media.media import Media, video_path_for
 from ai_movie_translator.youtube.db import YouTubeDownload
 from ai_movie_translator.youtube.download import YouTubeDownloadError
 

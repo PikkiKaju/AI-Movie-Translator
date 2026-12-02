@@ -23,9 +23,9 @@ from ai_movie_translator.caption.audio import (
 )
 from ai_movie_translator.caption.db import CaptionBatch, CaptionJob, TranscriptWindow
 from ai_movie_translator.caption.stitch import stitch_window
-from ai_movie_translator.llm_client import LLMRequestError, LLMResponseError
-from ai_movie_translator.media import Media, video_path_for
-from ai_movie_translator.simplifier import (
+from ai_movie_translator.media.media import Media, video_path_for
+from text_simplifier.llm_client import LLMRequestError, LLMResponseError
+from text_simplifier.simplifier import (
     CEFRLevel,
     Classifier,
     SimplifiedCue,

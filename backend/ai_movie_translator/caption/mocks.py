@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import NotRequired, TypedDict, cast
 
 from ai_movie_translator.caption.audio import AudioWindow, Transcript, TranscriptCue
-from ai_movie_translator.simplifier import CEFRLevel
+from text_simplifier.simplifier import CEFRLevel
 
 _DIALOGUE = (
     (1.0, 4.0, "The organizers postponed our departure."),

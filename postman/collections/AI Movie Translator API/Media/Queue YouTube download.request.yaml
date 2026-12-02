@@ -1,0 +1,19 @@
+$kind: http-request
+name: Queue YouTube download
+url: '{{base_url}}/api/media/from-url'
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      if (pm.response.code === 202) {
+        pm.collectionVariables.set('media_id', pm.response.json().media_id);
+      }
+    language: text/javascript

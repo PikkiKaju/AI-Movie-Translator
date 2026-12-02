@@ -1,0 +1,6 @@
+$kind: http-request
+name: Job events (SSE)
+url: '{{base_url}}/api/jobs/{{job_id}}/events'
+method: GET
+headers:
+  Accept: text/event-stream

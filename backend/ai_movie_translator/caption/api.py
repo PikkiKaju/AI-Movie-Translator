@@ -13,8 +13,8 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from ai_movie_translator.background import WorkQueue
 from ai_movie_translator.caption.db import CaptionBatch, CaptionJob
-from ai_movie_translator.media import load_video
-from ai_movie_translator.simplifier import CEFRLevel
+from ai_movie_translator.media.media import load_video
+from text_simplifier.simplifier import CEFRLevel
 
 router = APIRouter(prefix="/api", tags=["captions"])
 

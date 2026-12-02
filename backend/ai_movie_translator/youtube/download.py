@@ -8,7 +8,11 @@ import sys
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from ai_movie_translator.media_probe import InvalidMediaError, MediaProbeUnavailableError, probe_mp4
+from ai_movie_translator.media.media_probe import (
+    InvalidMediaError,
+    MediaProbeUnavailableError,
+    probe_mp4,
+)
 
 _YOUTUBE_HOSTS = {"youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be"}
 _VIDEO_ID = re.compile(r"[A-Za-z0-9_-]{11}")

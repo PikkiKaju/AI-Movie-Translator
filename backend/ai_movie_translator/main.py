@@ -21,14 +21,14 @@ from ai_movie_translator.caption.worker import (
     process_caption_job,
 )
 from ai_movie_translator.database import DEFAULT_DATABASE_PATH, Base, create_database_engine
-from ai_movie_translator.media import router as media_router
-from ai_movie_translator.simplifier import SubtitleSimplifier
+from ai_movie_translator.media.media import router as media_router
 from ai_movie_translator.youtube.download import download_youtube_video
 from ai_movie_translator.youtube.worker import (
     Downloader,
     interrupt_youtube_downloads,
     process_youtube_download,
 )
+from text_simplifier.simplifier import SubtitleSimplifier
 
 
 def create_app(

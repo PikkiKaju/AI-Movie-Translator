@@ -8,7 +8,7 @@ from typing import Annotated, Protocol, Self
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
-from ai_movie_translator.llm_client import LLMResponseError
+from text_simplifier.llm_client import LLMResponseError
 
 
 class CEFRLevel(StrEnum):

@@ -17,7 +17,11 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from ai_movie_translator.background import WorkQueue
 from ai_movie_translator.database import Base
-from ai_movie_translator.media_probe import InvalidMediaError, MediaProbeUnavailableError, probe_mp4
+from ai_movie_translator.media.media_probe import (
+    InvalidMediaError,
+    MediaProbeUnavailableError,
+    probe_mp4,
+)
 from ai_movie_translator.youtube.db import YouTubeDownload
 from ai_movie_translator.youtube.download import normalize_youtube_url
 
