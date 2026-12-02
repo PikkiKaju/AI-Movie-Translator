@@ -1,0 +1,408 @@
+/* Main page */
+
+.watch-page {
+  display: flex;
+  min-height: 100vh;
+  background: #111214;
+  color: #f4f4f5;
+}
+
+.watch-main {
+  flex: 1;
+  min-width: 0;
+  padding: 28px 40px;
+}
+
+.watch-header {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-bottom: 30px;
+}
+
+.watch-back {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: transparent;
+  border: none;
+  color: #f4f4f5;
+  cursor: pointer;
+  padding: 8px;
+  border-radius: 10px;
+  transition: background 0.2s;
+}
+
+.watch-back:hover {
+  background: #292a2d;
+}
+
+.watch-title {
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: 0.035em;
+  margin: 0;
+  min-width: 0;
+}
+
+.watch-heading {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 12px;
+  min-width: 0;
+}
+
+.watch-subtitle-info {
+  color: #a1a1aa;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+/* Content */
+
+.watch-content {
+  max-width: 1000px;
+  margin: 0 auto;
+}
+
+.video-container {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #000;
+  border-radius: 15px;
+  overflow: hidden;
+}
+
+.video-container:fullscreen {
+  width: 100vw;
+  height: 100vh;
+  max-width: none;
+  aspect-ratio: auto;
+  border-radius: 0;
+}
+
+.video-container.controls-hidden {
+  cursor: none;
+}
+
+.video-player {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: #000;
+  object-fit: contain;
+}
+
+.subtitle-overlay {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  bottom: 95px;
+  max-width: 84%;
+  padding: 6px 12px;
+  transform: translateX(-50%);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.48);
+  color: #fff;
+  text-align: center;
+  white-space: pre-line;
+  line-height: 1.35;
+  pointer-events: none;
+  transition: bottom 0.25s ease;
+}
+
+.subtitle-overlay.controls-hidden {
+  bottom: 5%;
+}
+
+/* Video controls */
+
+.video-controls {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 3;
+  padding: 12px 20px 15px;
+  background: transparent;
+  transition: opacity 0.2s ease;
+}
+
+.video-container.controls-hidden .video-controls {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.video-progress {
+  margin-bottom: 12px;
+}
+
+.progress-slider {
+  width: 100%;
+  height: 5px;
+  cursor: pointer;
+  accent-color: #e85d75;
+  touch-action: none;
+}
+
+.progress-slider:disabled {
+  cursor: default;
+}
+
+.volume-slider {
+  width: 76px;
+  height: 4px;
+  margin: 0;
+  padding: 0;
+  cursor: pointer;
+  accent-color: #e85d75;
+}
+
+.volume-control {
+  display: flex;
+  align-items: center;
+  height: 34px;
+  box-sizing: border-box;
+  padding: 0 9px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.147);
+  transition: background 0.15s;
+}
+
+.volume-control:hover {
+  background: rgba(0, 0, 0, 0.354);
+}
+
+.video-controls-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.controls-left,
+.controls-right {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.video-controls button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.147);
+  border: none;
+  color: white;
+  cursor: pointer;
+  padding: 7px;
+  border-radius: 8px;
+  transition: background 0.15s;
+}
+
+.video-controls button:hover {
+  background: rgba(0, 0, 0, 0.354);
+}
+
+.video-controls svg {
+  width: 20px;
+  height: 20px;
+}
+
+.skip-label {
+  position: absolute;
+  font-size: 9px;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.controls-left button:nth-child(1) svg,
+.controls-left button:nth-child(2) svg,
+.controls-left button:nth-child(3) svg {
+  width: 20px;
+  height: 20px;
+}
+
+.video-time {
+  display: flex;
+  align-items: center;
+  min-height: 34px;
+  box-sizing: border-box;
+  padding: 0 11px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.147);
+  font-size: 13px;
+  color: #ffffff;
+  white-space: nowrap;
+}
+
+/* Settings menu */
+
+.settings-wrapper {
+  position: relative;
+}
+
+.video-settings-menu {
+  position: absolute;
+  bottom: 48px;
+  right: 0;
+  width: 270px;
+  padding: 18px;
+  background: #242529;
+  border: 1px solid #38393e;
+  border-radius: 14px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.4);
+  z-index: 20;
+}
+
+.settings-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.settings-label {
+  color: #a1a1aa;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.speed-options {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.speed-option,
+.subtitle-size-options button {
+  border: 1px solid #3b3b40 !important;
+  border-radius: 8px !important;
+  background: #2b2c30 !important;
+  padding: 8px 10px !important;
+  font-size: 12px !important;
+}
+
+.speed-option.selected,
+.subtitle-size-options button.selected {
+  background: #e85d75 !important;
+  border-color: #e85d75 !important;
+  color: white !important;
+}
+
+.subtitle-size-options {
+  display: flex;
+  gap: 6px;
+}
+
+.subtitle-size-options button {
+  flex: 1;
+}
+
+.settings-divider {
+  height: 1px;
+  background: #3a3b40;
+  margin: 16px 0;
+}
+
+.settings-action {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  background: transparent;
+  border: none;
+  color: #f4f4f5;
+  text-decoration: none;
+  cursor: pointer;
+  padding: 10px 8px;
+  border-radius: 8px;
+  font-size: 14px;
+  transition: background 0.15s;
+}
+
+.settings-action-centered {
+  justify-content: center;
+}
+
+.settings-action:hover {
+  background: #36373b;
+}
+
+/* Loading and errors */
+
+.watch-message {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 300px;
+  color: #a1a1aa;
+}
+
+.watch-error {
+  color: #f87171;
+}
+
+/* Responsive */
+
+@media (max-width: 768px) {
+  .watch-main {
+    padding: 20px 15px;
+  }
+
+  .watch-header {
+    margin-bottom: 20px;
+  }
+
+  .watch-title {
+    font-size: 17px;
+  }
+
+  .video-container {
+    border-radius: 12px;
+  }
+
+  .video-controls {
+    padding: 8px 10px 10px;
+  }
+
+  .controls-left,
+  .controls-right {
+    gap: 7px;
+  }
+
+  .video-time {
+    font-size: 11px;
+  }
+
+  .volume-slider {
+    width: 52px;
+  }
+
+  .volume-control {
+    height: 31px;
+    padding: 0 7px;
+  }
+
+  .video-time {
+    min-height: 31px;
+    padding: 0 7px;
+  }
+
+  .video-controls svg {
+    width: 17px;
+    height: 17px;
+  }
+
+  .video-settings-menu {
+    width: 250px;
+  }
+
+  .subtitle-overlay.controls-visible {
+    bottom: 36%;
+  }
+}
