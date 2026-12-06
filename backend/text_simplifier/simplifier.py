@@ -98,7 +98,15 @@ _SYSTEM = (
     "Return one rewrite per requested ID in the required JSON format. Preserve facts, names, "
     "negation, and speaker intent. Use each max_chars as a readability target."
 )
-_REWRITE_SCHEMA = _RewriteResponse.model_json_schema()
+
+
+def _rewrite_schema(expected_ids: set[int]) -> dict[str, object]:
+    """Constrain the provider to the IDs and number of cues in this request."""
+    schema = _RewriteResponse.model_json_schema()
+    count = len(expected_ids)
+    schema["properties"]["rewrites"].update(minItems=count, maxItems=count)
+    schema["$defs"]["_Rewrite"]["properties"]["id"]["enum"] = sorted(expected_ids)
+    return schema
 
 
 def _char_budget(cue: SourceCue) -> int:
@@ -200,7 +208,9 @@ class SubtitleSimplifier:
         return {item.id: _Candidate(item.text, level) for item, level in verified}
 
     async def _request(self, prompt: str, expected_ids: set[int], system: str) -> list[_Rewrite]:
-        raw = await self._client.complete(system=system, prompt=prompt, schema=_REWRITE_SCHEMA)
+        raw = await self._client.complete(
+            system=system, prompt=prompt, schema=_rewrite_schema(expected_ids)
+        )
         try:
             response = _RewriteResponse.model_validate_json(raw)
         except ValidationError:

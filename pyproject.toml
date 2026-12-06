@@ -16,6 +16,11 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+cefr-bert = [
+    "python-dotenv>=1,<2",
+    "torch~=2.8.0",
+    "transformers>=4.48,<5",
+]
 whisperx = [
     "whisperx==3.8.6",
     # WhisperX pins these versions. Direct entries let uv select CPU wheels.
@@ -46,8 +51,18 @@ requires = ["hatchling>=1.27,<2"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["backend/ai_movie_translator", "backend/text_simplifier", "backend/Transcriber"]
-exclude = ["/backend/Transcriber/test.py", "/backend/Transcriber/test1.mp3"]
+packages = [
+    "backend/ai_movie_translator",
+    "backend/text_simplifier",
+    "backend/Transcriber",
+    "backend/cefr_classifier",
+]
+exclude = [
+    "/backend/Transcriber/test.py",
+    "/backend/Transcriber/test1.mp3",
+    "/backend/cefr_classifier/*.ipynb",
+    "/backend/cefr_classifier/test_cefr.py",
+]
 
 [tool.ruff]
 target-version = "py311"

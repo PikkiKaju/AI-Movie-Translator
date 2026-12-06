@@ -6,19 +6,22 @@ Lokalny backend do generowania napisów do filmów dostosowanych do wybranego po
 
 React korzysta z Django do logowania, obsługi biblioteki i zapisywania postępu oglądania. Django
 przekazuje żądania pobierania filmów i generowania napisów do FastAPI. Oba serwery używają osobnych
-baz SQLite. FastAPI domyślnie korzysta z adapterów testowych. Opcjonalnie można włączyć
-prawdziwą transkrypcję przez WhisperX zgodnie z instrukcją poniżej.
+baz SQLite. Pełny tryb korzysta z WhisperX, CEFR-BERT i modelu LLM do upraszczania napisów.
 Django tworzy lokalną bazę `App/backend/db.local.sqlite3`. Ścieżkę można ustawić przez
 `DJANGO_DB_PATH`.
 
 Uruchom trzy procesy w oddzielnych terminalach.
 
-1. W katalogu głównym repozytorium uruchom FastAPI na porcie 8002. Polecenia korzystają z Pythona 3.11.
+1. W katalogu głównym skonfiguruj `.env` według `.env.example`. Uruchom serwer LM Studio
+   z modelem podanym w `LLM_MODEL` oraz FastAPI na porcie 8002. Polecenie korzysta z Pythona 3.11.
 
    ```console
-   uv sync --locked
-   uv run uvicorn ai_movie_translator.main:create_app --factory --port 8002
+   uv run --locked --env-file .env --extra whisperx --extra cefr-bert uvicorn ai_movie_translator.main:create_app --factory --port 8002
    ```
+
+   Przy każdym ponownym uruchomieniu użyj opcji `--env-file .env`, aby wczytać ustawienia
+   modeli. Bez tych ustawień FastAPI generuje napisy testowe. Wcześniejsze wpisy w bibliotece
+   wskazują na zadania utworzone przed zmianą trybu.
 
 2. W katalogu `App/backend` wykonaj migracje i uruchom Django przez ASGI na porcie 8000.
 
@@ -51,7 +54,7 @@ w terminalu uruchamiającym Vite. Gdy zmienisz port FastAPI, ustaw `PROCESSING_A
 ## Uruchamianie backendu
 
 Zainstaluj uv (https://docs.astral.sh/uv/getting-started/installation/) i uruchom poniższe polecenia
-w katalogu głównym repozytorium:
+w katalogu głównym repozytorium, aby uruchomić tryb z adapterami testowymi:
 
 ```console
 uv sync --locked
@@ -64,8 +67,8 @@ Aplikacja przygotowuje plik bazy danych `data/app.sqlite3` przy uruchomieniu.
 
 ## Transkrypcja przez WhisperX
 
-Z katalogu głównego uruchom FastAPI z dodatkiem `whisperx`. Klasyfikacja CEFR i upraszczanie
-korzystają nadal z adapterów testowych.
+Z katalogu głównego uruchom FastAPI z dodatkiem `whisperx`. Poniższe polecenia włączają
+transkrypcję, a klasyfikacja CEFR i upraszczanie korzystają z adapterów testowych.
 
 Linux i macOS:
 
@@ -90,6 +93,37 @@ Aby sprawdzić transkrypcję w aplikacji, dodaj film ponownie i wybierz C2. Na t
 odtwarzacz pokaże rozpoznany tekst. Wcześniejszy wpis w bibliotece nadal wskazuje na poprzednie
 zadanie. Nowa transkrypcja jest zapisywana osobno od testowej i może posłużyć do wygenerowania
 napisów na innym poziomie.
+
+## Klasyfikacja przez CEFR-BERT
+
+Kod klasyfikatora, przykład uruchomienia i notatnik treningowy są w katalogu
+`backend/cefr_classifier`.
+
+Ustaw `CEFR_MODEL_ID` w pliku `.env` zgodnie z plikiem `.env.example`. Wartością może być
+identyfikator modelu Hugging Face albo ścieżka do lokalnego modelu z etykietami od A1 do C2.
+W przypadku modelu zespołu `Azymut/cefr-bert` ustaw także `HF_TOKEN` z konta mającego dostęp
+do plików modelu. Jeśli serwer zwraca HTTP 403, sprawdź dostęp na stronie modelu.
+Do sprawdzenia połączenia modułów można jawnie wybrać model publiczny
+`hafidev/bert-base-uncased-cefr-text-classification-beta-v1` jako `CEFR_MODEL_ID`.
+
+Aby włączyć WhisperX i CEFR-BERT, uruchom FastAPI z katalogu głównego:
+
+```bash
+CAPTION_TRANSCRIBER=whisperx CAPTION_CLASSIFIER=cefr-bert uv run --locked --env-file .env --extra whisperx --extra cefr-bert uvicorn ai_movie_translator.main:create_app --factory --port 8002
+```
+
+W PowerShell ustaw zmienne przed uruchomieniem:
+
+```powershell
+$env:CAPTION_TRANSCRIBER = "whisperx"
+$env:CAPTION_CLASSIFIER = "cefr-bert"
+uv run --locked --env-file .env --extra whisperx --extra cefr-bert uvicorn ai_movie_translator.main:create_app --factory --port 8002
+```
+
+CEFR-BERT ocenia tekst źródłowy i przepisane kwestie. Aby sprawdzić samą klasyfikację, ustaw
+`CAPTION_TRANSCRIBER=mock` i `CAPTION_SIMPLIFIER=mock` oraz pomiń dodatek `whisperx`.
+Zmiana klasyfikatora tworzy osobne zadania napisów i wykorzystuje zapisane transkrypcje,
+jeśli model transkrypcji się nie zmienił.
 
 ## Przesyłanie i odtwarzanie filmów
 
@@ -150,9 +184,11 @@ Odpowiedź `202` zawiera identyfikator `job_id`. Domyślny język to `en`.
 ## Upraszczanie napisów
 
 Klient korzysta z endpointu Chat Completions. Wybierz model obsługujący odpowiedzi według schematu
-JSON i ustaw parametr `provider`.
+JSON. Przy uruchamianiu aplikacji ustaw `CAPTION_SIMPLIFIER=llm`, `LLM_PROVIDER`
+i `LLM_MODEL` w pliku `.env`. Przy zmianie modelu zastąp dotychczasowy wpis `LLM_MODEL`.
+Zmiana modelu lub adresu usługi tworzy nowe zadanie napisów z wykorzystaniem zapisanej transkrypcji.
 
-| Dostawca | `provider` | Domyślny `base_url` | `api_key` |
+| Dostawca | `LLM_PROVIDER` | Domyślny `LLM_BASE_URL` | `LLM_API_KEY` |
 | --- | --- | --- | --- |
 | LM Studio | `lm_studio` (domyślnie) | `http://127.0.0.1:1234/v1` | Opcjonalny |
 | OpenAI | `openai` | `https://api.openai.com/v1` | Wymagany |
@@ -160,8 +196,7 @@ JSON i ustaw parametr `provider`.
 
 W LM Studio uruchom lokalny serwer i załaduj model.
 
-W przypadku OpenAI lub OpenRouter podaj odpowiedni `provider`, model i klucz w argumencie `api_key`.
-Klucz możesz pobrać ze zmiennej środowiskowej `OPENAI_API_KEY` lub `OPENROUTER_API_KEY`.
+W przypadku OpenAI lub OpenRouter ustaw identyfikator modelu i klucz danego dostawcy w `.env`.
 
 Moduł `text_simplifier.simplifier` przyjmuje angielskie kwestie z czasami w sekundach,
 poziomem źródłowym i wybranym poziomem docelowym. Przepisuje jedynie trudniejsze kwestie,

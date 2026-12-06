@@ -21,6 +21,7 @@ from ai_movie_translator.caption.audio import (
     audio_windows,
     extract_mp3,
 )
+from ai_movie_translator.caption.cefr_adapter import ClassificationError
 from ai_movie_translator.caption.db import CaptionBatch, CaptionJob, TranscriptWindow
 from ai_movie_translator.caption.stitch import stitch_window
 from ai_movie_translator.caption.whisperx_adapter import TranscriptionError
@@ -46,6 +47,7 @@ class CaptionPipeline:
     transcribe: Callable[[Path, str, AudioWindow], Awaitable[Transcript]]
     classify: Classifier
     simplifier: SubtitleSimplifier
+    transcript_key: str | None = None
 
 
 async def interrupt_caption_jobs(engine: AsyncEngine) -> None:
@@ -70,7 +72,14 @@ async def process_caption_job(
     except Exception as exc:
         _logger.exception("Caption job %s failed", job_id)
         if isinstance(
-            exc, (AudioExtractionError, TranscriptionError, LLMRequestError, LLMResponseError)
+            exc,
+            (
+                AudioExtractionError,
+                TranscriptionError,
+                ClassificationError,
+                LLMRequestError,
+                LLMResponseError,
+            ),
         ):
             reason = str(exc)
         else:
@@ -137,8 +146,10 @@ async def _transcript_for_window(
     window: AudioWindow,
     audio: Path,
 ) -> Transcript:
+    # Classifier changes need new captions, but can reuse the same timed transcript.
+    transcript_key = pipeline.transcript_key or pipeline.key
     async with sessions() as session:
-        cached = await session.get(TranscriptWindow, (media_id, pipeline.key, window.sequence))
+        cached = await session.get(TranscriptWindow, (media_id, transcript_key, window.sequence))
     if cached is not None:
         return Transcript.model_validate_json(cached.payload)
 
@@ -148,7 +159,7 @@ async def _transcript_for_window(
         session.add(
             TranscriptWindow(
                 media_id=media_id,
-                pipeline_key=pipeline.key,
+                pipeline_key=transcript_key,
                 sequence=window.sequence,
                 payload=transcript.model_dump_json(),
             )

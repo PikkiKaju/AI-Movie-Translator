@@ -4,7 +4,7 @@ from transformers import (
     AutoTokenizer,
 )
 
-from config import CEFR_MODEL_ID, HF_TOKEN
+from .config import CEFR_MODEL_ID, HF_TOKEN
 
 
 class CEFRClassifier:
@@ -21,6 +21,8 @@ class CEFRClassifier:
 
         # Configuration
         self.model_id = model_id if model_id is not None else CEFR_MODEL_ID
+        if not self.model_id:
+            raise ValueError("Set CEFR_MODEL_ID or provide a classifier model ID.")
         self.token = token if token is not None else HF_TOKEN
         self.batch_size = batch_size
 
