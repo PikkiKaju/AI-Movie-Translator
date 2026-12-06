@@ -45,6 +45,10 @@ przygotowaniu filmu widok biblioteki uruchamia zadanie napisów. Django zapisuje
 i zadania z kontem, a odtwarzacz odbiera napisy przez SSE. Wymagania FFmpeg i środowiska JavaScript
 opisano w kolejnych sekcjach.
 
+W ustawieniach odtwarzacza wybierz napisy uproszczone, oryginalną transkrypcję, oba teksty
+lub wyłącz napisy. Dla wcześniejszych filmów tekst oryginalny jest dostępny, jeśli zapisana
+transkrypcja pozwala odtworzyć te same kwestie.
+
 Usunięcie filmu z biblioteki usuwa wpis użytkownika. Plik i wyniki przetwarzania pozostają w danych
 FastAPI.
 
@@ -175,6 +179,8 @@ Odpowiedź `202` zawiera identyfikator `job_id`. Domyślny język to `en`.
 - `GET /api/jobs/{job_id}/events` przesyła zdarzenia SSE. Pole `type` przyjmuje wartość
   `subtitle_chunk`, `processing_complete` lub `processing_failed`. Każda paczka `subtitle_chunk`
   ma identyfikator SSE, numer `sequence`, `ready_through` i tablicę `cues` z czasami względem filmu.
+  Pole `text` zawiera wersję uproszczoną, a `original_text` zawiera tekst przed uproszczeniem,
+  jeśli oryginalna kwestia jest dostępna.
 - Po wznowieniu połączenia nagłówek `Last-Event-ID` wskazuje ostatnią odebraną paczkę. Przeglądarka
   ustawia go przy ponownym połączeniu przez `EventSource`. Zamknij `EventSource` po zdarzeniu
   końcowym. W terminalu strumień można podejrzeć poleceniem `curl -N` z adresem endpointu zdarzeń.

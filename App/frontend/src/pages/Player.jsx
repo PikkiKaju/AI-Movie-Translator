@@ -34,8 +34,9 @@ function VideoPlayer({ videoId, subtitleId }) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [playbackRate, setPlaybackRate] = useState(1);
   const [subtitleSize, setSubtitleSize] = useState(100);
-  const [activeSubtitleText, setActiveSubtitleText] = useState("");
-  const [subtitlesVisible, setSubtitlesVisible] = useState(true);
+  const [activeCaptions, setActiveCaptions] = useState({ simplified: "", original: "" });
+  const [subtitleMode, setSubtitleMode] = useState("simplified");
+  const [hasOriginalCaptions, setHasOriginalCaptions] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [controlsVisible, setControlsVisible] = useState(true);
   const [isSavingProgress, setIsSavingProgress] = useState(false);
@@ -99,10 +100,14 @@ function VideoPlayer({ videoId, subtitleId }) {
     const track = player.addTextTrack("subtitles", "Live subtitles", subtitle.language);
     track.mode = "hidden";
     const received = new Set();
+    const originals = new Map();
 
     const updateActiveCues = () => {
       const activeCues = Array.from(track.activeCues ?? []);
-      setActiveSubtitleText(activeCues.map((cue) => cue.text).join("\n"));
+      setActiveCaptions({
+        simplified: activeCues.map((cue) => cue.text).join("\n"),
+        original: activeCues.map((cue) => originals.get(cue.id)).filter(Boolean).join("\n"),
+      });
     };
 
     track.addEventListener("cuechange", updateActiveCues);
@@ -141,9 +146,13 @@ function VideoPlayer({ videoId, subtitleId }) {
 
           const cue = new VTTCue(start, end, text);
           cue.id = String(id);
+          if (typeof item.original_text === "string" && item.original_text.trim()) {
+            originals.set(cue.id, item.original_text);
+          }
           track.addCue(cue);
           received.add(id);
         }
+        if (originals.size) setHasOriginalCaptions(true);
         updateActiveCues();
       } else if (data.type === "processing_complete") {
         setStreamStatus("completed");
@@ -215,10 +224,6 @@ function VideoPlayer({ videoId, subtitleId }) {
 
   const handleSubtitleSizeChange = (size) => {
     setSubtitleSize(size);
-  };
-
-  const handleSubtitleToggle = () => {
-    setSubtitlesVisible((current) => !current);
   };
 
   const handleFullscreen = () => {
@@ -401,6 +406,9 @@ function VideoPlayer({ videoId, subtitleId }) {
   const timelinePosition = Number.isFinite(currentTime)
     ? Math.min(currentTime, timelineDuration)
     : 0;
+  const showBoth = subtitleMode === "both";
+  const originalCaption = showBoth || subtitleMode === "original" ? activeCaptions.original : "";
+  const simplifiedCaption = showBoth || subtitleMode === "simplified" ? activeCaptions.simplified : "";
 
   return (
     <div className="watch-page">
@@ -470,13 +478,24 @@ function VideoPlayer({ videoId, subtitleId }) {
               Your browser does not support video playback.
             </video>
 
-            {subtitlesVisible && activeSubtitleText && (
+            {(originalCaption || simplifiedCaption) && (
               <div
                 className={`subtitle-overlay ${controlsVisible ? "controls-visible" : "controls-hidden"}`}
                 style={{ fontSize: `${subtitleSize}%` }}
                 aria-live="off"
               >
-                {activeSubtitleText}
+                {originalCaption && (
+                  <div>
+                    {showBoth && <span className="subtitle-track-label">Original</span>}
+                    {originalCaption}
+                  </div>
+                )}
+                {simplifiedCaption && (
+                  <div>
+                    {showBoth && <span className="subtitle-track-label">Simplified</span>}
+                    {simplifiedCaption}
+                  </div>
+                )}
               </div>
             )}
 
@@ -544,8 +563,9 @@ function VideoPlayer({ videoId, subtitleId }) {
                         onPlaybackRateChange={handleSpeedChange}
                         subtitleSize={subtitleSize}
                         onSubtitleSizeChange={handleSubtitleSizeChange}
-                        subtitlesVisible={subtitlesVisible}
-                        onToggleSubtitles={handleSubtitleToggle}
+                        subtitleMode={subtitleMode}
+                        onSubtitleModeChange={setSubtitleMode}
+                        hasOriginalCaptions={hasOriginalCaptions}
                         subtitleUrl={subtitle.subtitle_url}
                       />
                     )}

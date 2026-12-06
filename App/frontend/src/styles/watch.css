@@ -123,6 +123,16 @@
   bottom: 5%;
 }
 
+.subtitle-overlay > div + div {
+  margin-top: 6px;
+}
+
+.subtitle-track-label {
+  display: block;
+  color: #e4e4e7;
+  font-size: 0.75em;
+}
+
 /* Video controls */
 
 .video-controls {
@@ -312,6 +322,24 @@
   height: 1px;
   background: #3a3b40;
   margin: 16px 0;
+}
+
+.subtitle-mode-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.subtitle-mode-control select {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid #3b3b40;
+  border-radius: 8px;
+  background: #2b2c30;
+  color: #f4f4f5;
+  color-scheme: dark;
 }
 
 .settings-action {

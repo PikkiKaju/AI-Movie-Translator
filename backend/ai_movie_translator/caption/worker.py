@@ -133,6 +133,7 @@ async def _process_job(
                 window.sequence,
                 ready_through,
                 simplified,
+                original_cues=cues,
                 complete=window.end == media.duration,
             )
 
@@ -193,6 +194,7 @@ async def _save_batch(
     ready_through: float,
     cues: Sequence[SimplifiedCue],
     *,
+    original_cues: Sequence[TranscriptCue],
     complete: bool,
 ) -> None:
     payload = json.dumps(
@@ -201,7 +203,10 @@ async def _save_batch(
             "job_id": str(job_id),
             "sequence": sequence,
             "ready_through": ready_through,
-            "cues": [cue.model_dump(mode="json") for cue in cues],
+            "cues": [
+                {**cue.model_dump(mode="json"), "original_text": original.text}
+                for cue, original in zip(cues, original_cues, strict=True)
+            ],
         },
         ensure_ascii=False,
     )

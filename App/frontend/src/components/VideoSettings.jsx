@@ -5,8 +5,9 @@ export default function VideoSettings({
   onPlaybackRateChange,
   subtitleSize,
   onSubtitleSizeChange,
-  subtitlesVisible,
-  onToggleSubtitles,
+  subtitleMode,
+  onSubtitleModeChange,
+  hasOriginalCaptions,
   subtitleUrl,
 }) {
   const playbackRates = [0.25,0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
@@ -60,10 +61,20 @@ export default function VideoSettings({
 
       <div className="settings-divider" />
 
-      <button className="settings-action" onClick={onToggleSubtitles}>
-        <Captions size={18} />
-        <span>{subtitlesVisible ? "Hide subtitles" : "Show subtitles"}</span>
-      </button>
+      <div className="subtitle-mode-control">
+        <Captions size={18} aria-hidden="true" />
+        <label htmlFor="subtitle-mode">Subtitles</label>
+        <select
+          id="subtitle-mode"
+          value={subtitleMode}
+          onChange={(event) => onSubtitleModeChange(event.target.value)}
+        >
+          <option value="simplified">Simplified</option>
+          <option value="original" disabled={!hasOriginalCaptions}>Original</option>
+          <option value="both" disabled={!hasOriginalCaptions}>Both</option>
+          <option value="off">Off</option>
+        </select>
+      </div>
 
       {subtitleUrl && (
         <a

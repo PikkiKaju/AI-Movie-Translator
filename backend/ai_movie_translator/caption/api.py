@@ -1,24 +1,38 @@
 """Caption job creation, status, and resumable server-sent events."""
 
 import asyncio
+import json
 from collections.abc import AsyncIterator
-from typing import Annotated, Literal, cast
+from typing import Annotated, Literal, NotRequired, TypedDict, cast
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from fastapi.sse import EventSourceResponse, ServerSentEvent
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from ai_movie_translator.background import WorkQueue
-from ai_movie_translator.caption.db import CaptionBatch, CaptionJob
-from ai_movie_translator.media.media import load_video
+from ai_movie_translator.caption.audio import Transcript, TranscriptCue, audio_windows
+from ai_movie_translator.caption.db import CaptionBatch, CaptionJob, TranscriptWindow
+from ai_movie_translator.caption.stitch import stitch_window
+from ai_movie_translator.media.media import Media, load_video
 from text_simplifier.simplifier import CEFRLevel
 
 router = APIRouter(prefix="/api", tags=["captions"])
 
 _TERMINAL_EVENTS = {"completed": "processing_complete", "failed": "processing_failed"}
+
+
+class _StoredCue(TypedDict):
+    id: int
+    start: float
+    end: float
+    original_text: NotRequired[str]
+
+
+class _StoredBatch(TypedDict):
+    cues: list[_StoredCue]
 
 
 class JobRequest(BaseModel):
@@ -100,6 +114,37 @@ async def get_job(request: Request, job_id: UUID) -> JobSnapshot:
         return _snapshot(job)
 
 
+async def _cached_originals(session: AsyncSession, job: CaptionJob) -> dict[int, TranscriptCue]:
+    """Rebuild the finalized cue IDs for batches saved before original_text was stored."""
+    media = await session.get(Media, job.media_id)
+    if media is None:
+        return {}
+
+    # Older jobs stored the classifier and rewriter after the transcription key.
+    transcript_key = job.pipeline_key.partition("|cefr-bert-v1:")[0].partition("|llm-v1:")[0]
+    cached = await session.scalars(
+        select(TranscriptWindow).where(
+            TranscriptWindow.media_id == job.media_id,
+            TranscriptWindow.pipeline_key == transcript_key,
+        )
+    )
+    payloads = {row.sequence: row.payload for row in cached}
+    originals: dict[int, TranscriptCue] = {}
+    tail: list[TranscriptCue] = []
+    for window in audio_windows(media.duration):
+        payload = payloads.get(window.sequence)
+        if payload is None:
+            break
+        try:
+            transcript = Transcript.model_validate_json(payload)
+        except ValidationError:
+            break
+        # A missing window ends reconstruction because later cue IDs depend on this prefix.
+        cues, tail, _ = stitch_window(tail, transcript, window, media.duration)
+        originals.update(enumerate(cues, start=len(originals) + 1))
+    return originals
+
+
 @router.get(
     "/jobs/{job_id}/events",
     response_class=EventSourceResponse,
@@ -113,6 +158,7 @@ async def job_events(
     """Replay committed cue batches and send new batches until the job finishes."""
     engine = cast(AsyncEngine, request.state.database_engine)
     cursor = last_event_id if last_event_id is not None else -1
+    originals: dict[int, TranscriptCue] | None = None
 
     while True:
         async with AsyncSession(engine) as session:
@@ -131,7 +177,19 @@ async def job_events(
 
         for batch in batches:
             cursor = batch.sequence
-            yield ServerSentEvent(raw_data=batch.payload, id=str(cursor))
+            raw_data = batch.payload
+            payload = cast(_StoredBatch, json.loads(raw_data))
+            missing = [cue for cue in payload["cues"] if "original_text" not in cue]
+            if missing:
+                if originals is None:
+                    async with AsyncSession(engine) as session:
+                        originals = await _cached_originals(session, job)
+                for cue in missing:
+                    original = originals.get(cue["id"])
+                    if original and (original.start, original.end) == (cue["start"], cue["end"]):
+                        cue["original_text"] = original.text
+                raw_data = json.dumps(payload, ensure_ascii=False)
+            yield ServerSentEvent(raw_data=raw_data, id=str(cursor))
 
         if terminal_event is not None:
             yield ServerSentEvent(
