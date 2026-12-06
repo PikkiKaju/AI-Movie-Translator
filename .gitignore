@@ -10,3 +10,6 @@ tests/
 /App/backend/db.sqlite3
 /App/backend/db.local.sqlite3*
 /App/backend/media/
+
+/backend/Transcriber/transcription.json
+/backend/Transcriber/transcription2.json
