@@ -2,6 +2,51 @@
 
 Lokalny backend do generowania napisów do filmów dostosowanych do wybranego poziomu CEFR.
 
+## Uruchamianie całej aplikacji
+
+React korzysta z Django do logowania, obsługi biblioteki i zapisywania postępu oglądania. Django
+przekazuje żądania pobierania filmów i generowania napisów do FastAPI. Oba serwery używają osobnych
+baz SQLite. W tej wersji FastAPI generuje przykładowe napisy za pomocą adapterów testowych.
+Django tworzy lokalną bazę `App/backend/db.local.sqlite3`. Ścieżkę można ustawić przez
+`DJANGO_DB_PATH`.
+
+Uruchom trzy procesy w oddzielnych terminalach.
+
+1. W katalogu głównym repozytorium uruchom FastAPI na porcie 8002. Polecenia korzystają z Pythona 3.11.
+
+   ```console
+   uv sync --locked
+   uv run uvicorn ai_movie_translator.main:create_app --factory --port 8002
+   ```
+
+2. W katalogu `App/backend` wykonaj migracje i uruchom Django przez ASGI na porcie 8000.
+
+   ```console
+   uv run --no-project --python 3.12 --with-requirements requirements.txt python manage.py migrate
+   uv run --no-project --python 3.12 --with-requirements requirements.txt uvicorn config.asgi:application --port 8000 --ws none
+   ```
+
+   Opcja `--ws none` wyłącza obsługę WebSocket w Uvicorn. Napisy korzystają z SSE przez HTTP,
+   więc nadal są przesyłane na bieżąco.
+
+3. W katalogu `App/frontend` uruchom aplikację React.
+
+   ```console
+   npm ci
+   npm run dev -- --port 5173 --strictPort
+   ```
+
+Otwórz [aplikację](http://localhost:5173), załóż konto i dodaj plik MP4 lub link YouTube. Po
+przygotowaniu filmu widok biblioteki uruchamia zadanie napisów. Django zapisuje powiązania filmu
+i zadania z kontem, a odtwarzacz odbiera napisy przez SSE. Wymagania FFmpeg i środowiska JavaScript
+opisano w kolejnych sekcjach.
+
+Usunięcie filmu z biblioteki usuwa wpis użytkownika. Plik i wyniki przetwarzania pozostają w danych
+FastAPI.
+
+Jeśli port 8000 jest zajęty, uruchom Django na innym porcie i ustaw zmienną `DJANGO_API_URL`
+w terminalu uruchamiającym Vite. Gdy zmienisz port FastAPI, ustaw `PROCESSING_API_URL` dla Django.
+
 ## Uruchamianie backendu
 
 Zainstaluj uv (https://docs.astral.sh/uv/getting-started/installation/) i uruchom poniższe polecenia
@@ -12,7 +57,7 @@ uv sync --locked
 uv run uvicorn ai_movie_translator.main:create_app --factory --port 8002
 ```
 
-Otwórz [endpoint `/api/health`](http://127.0.0.1:8000/api/health), aby sprawdzić, czy serwer może
+Otwórz [endpoint `/api/health`](http://127.0.0.1:8002/api/health), aby sprawdzić, czy serwer może
 wykonać zapytanie do SQLite. Jeśli baza jest dostępna, serwer zwróci `{"status":"ok"}`.
 Aplikacja przygotowuje plik bazy danych `data/app.sqlite3` przy uruchomieniu.
 
@@ -24,7 +69,7 @@ Zainstaluj [FFmpeg](https://ffmpeg.org/download.html) i sprawdź dostępność `
 Po uruchomieniu backendu prześlij plik w polu `file`. W PowerShell użyj polecenia `curl.exe`.
 
 ```console
-curl -F "file=@film.mp4" http://127.0.0.1:8000/api/media
+curl -F "file=@film.mp4" http://127.0.0.1:8002/api/media
 ```
 
 Odpowiedź `201` zawiera identyfikator `media_id`, czas trwania w sekundach i `playback_url`.
@@ -38,7 +83,7 @@ Endpoint `POST /api/media/from-url` przyjmuje link HTTPS do pojedynczego filmu, 
 Shorts i skrócone linki `youtu.be`. Podstaw identyfikator filmu w miejscu `VIDEO_ID`.
 
 ```console
-curl -H "Content-Type: application/json" -d '{"url":"https://www.youtube.com/watch?v=VIDEO_ID"}' http://127.0.0.1:8000/api/media/from-url
+curl -H "Content-Type: application/json" -d '{"url":"https://www.youtube.com/watch?v=VIDEO_ID"}' http://127.0.0.1:8002/api/media/from-url
 ```
 
 Odpowiedź `202` zawiera `media_id` i stan `queued`. Sprawdzaj `GET /api/media/{media_id}`.
@@ -46,7 +91,7 @@ Stan `downloading` oznacza pobieranie lub przygotowywanie MP4, `ready` zawiera `
 i czas trwania, a `failed` zawiera opis błędu w polu `error`. Po uzyskaniu stanu `ready`
 możesz odtwarzać film i utworzyć zadanie napisów tak samo jak dla przesłanego pliku MP4.
 
-## Zadania generowania napisów i strumień SSE
+## Joby generowania napisów i strumień SSE
 
 Do procesowania audio potrzebny jest `ffmpeg` - sprawdź, czy masz go zainstalowanego przez 
 `ffmpeg -version`, jeśli nie - zainstaluj. 
@@ -55,7 +100,7 @@ Backend wycina z filmu 45-sekundowe fragmenty audio z dodatkowym marginesem do 3
 Po przesłaniu filmu podstaw jego `media_id` w poniższym adresie i utwórz zadanie.
 
 ```console
-curl -H "Content-Type: application/json" -d '{"target_cefr":"A2"}' http://127.0.0.1:8000/api/media/MEDIA_ID/jobs
+curl -H "Content-Type: application/json" -d '{"target_cefr":"A2"}' http://127.0.0.1:8002/api/media/MEDIA_ID/jobs
 ```
 
 Odpowiedź `202` zawiera identyfikator `job_id`. Domyślny język to `en`.
@@ -88,7 +133,7 @@ W LM Studio uruchom lokalny serwer i załaduj model.
 W przypadku OpenAI lub OpenRouter podaj odpowiedni `provider`, model i klucz w argumencie `api_key`.
 Klucz możesz pobrać ze zmiennej środowiskowej `OPENAI_API_KEY` lub `OPENROUTER_API_KEY`.
 
-Moduł `ai_movie_translator.simplifier` przyjmuje angielskie kwestie z czasami w sekundach,
+Moduł `text_simplifier.simplifier` przyjmuje angielskie kwestie z czasami w sekundach,
 poziomem źródłowym i wybranym poziomem docelowym. Przepisuje jedynie trudniejsze kwestie,
 zachowując identyfikatory, czasy i kolejność. Klasyfikator sprawdza przeredagowany tekst.
 Pole `above_target` wskazuje kwestie, które według klasyfikatora nadal przekraczają cel.
@@ -102,8 +147,8 @@ from collections.abc import Sequence
 
 from httpx2 import AsyncClient
 
-from ai_movie_translator.llm_client import ChatCompletionsClient
-from ai_movie_translator.simplifier import CEFRLevel, SourceCue, SubtitleSimplifier
+from text_simplifier.llm_client import ChatCompletionsClient
+from text_simplifier.simplifier import CEFRLevel, SourceCue, SubtitleSimplifier
 
 
 async def classify(texts: Sequence[str]) -> list[CEFRLevel]:

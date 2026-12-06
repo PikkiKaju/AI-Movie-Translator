@@ -1,10 +1,11 @@
 
 import { useCallback, useEffect, useState } from "react";
-import { Link2, ArrowUpRight } from "lucide-react";
+import { Link2, ArrowUpRight, FileVideo } from "lucide-react";
 import Sidebar from "../components/Sidebar";
 import "../styles/dashboard.css";
 
 export default function UploadPage() {
+  const [source, setSource] = useState("youtube");
   const [videoUrl, setVideoUrl] = useState("");
   const [supportedLanguages, setSupportedLanguages] = useState({});
   const [supportedLevels, setSupportedLevels] = useState({});
@@ -13,12 +14,11 @@ export default function UploadPage() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isRefreshingLibrary, setIsRefreshingLibrary] = useState(false);
+  const [isRefreshingLibrary, setIsRefreshingLibrary] = useState(true);
   const [videos, setVideos] = useState([]);
   const [userName, setUserName] = useState("");
 
   const refreshLibrary = useCallback(async () => {
-    setIsRefreshingLibrary(true);
     try {
       const response = await fetch("/api/library/", { credentials: "same-origin" });
       if (!response.ok) throw new Error(`Failed to refresh library (${response.status}).`);
@@ -33,10 +33,11 @@ export default function UploadPage() {
           videoId: video.id,
           subtitleId: subtitle.id,
           title: video.title,
-          url: video.url,
+          mediaStatus: video.media_status,
           language: subtitle.language,
           level: subtitle.language_level,
           status: subtitle.status,
+          error: subtitle.error || video.error,
           progress: video.progress?.is_completed
             ? 100
             : video.duration > 0 && video.progress
@@ -46,12 +47,37 @@ export default function UploadPage() {
       );
       setVideos(libraryItems);
       setError("");
+
+      const jobsToStart = libraryItems.filter(
+        (video) => video.mediaStatus === "ready" && video.status === "pending",
+      );
+      if (jobsToStart.length > 0) {
+        const csrfResponse = await fetch("/api/csrf/", { credentials: "same-origin" });
+        if (!csrfResponse.ok) throw new Error("Could not start subtitle processing.");
+        const { csrfToken } = await csrfResponse.json();
+        await Promise.all(jobsToStart.map(async ({ subtitleId }) => {
+          const response = await fetch(`/api/subtitles/${encodeURIComponent(subtitleId)}/start/`, {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "X-CSRFToken": csrfToken },
+          });
+          if (!response.ok) {
+            const data = await response.json().catch(() => ({}));
+            throw new Error(data.detail || "Could not start subtitle processing.");
+          }
+        }));
+      }
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "Failed to fetch videos.");
     } finally {
       setIsRefreshingLibrary(false);
     }
   }, []);
+
+  function handleLibraryRefresh() {
+    setIsRefreshingLibrary(true);
+    refreshLibrary();
+  }
 
   useEffect(() => {
     if (!error && !success) return;
@@ -95,51 +121,51 @@ export default function UploadPage() {
       });
   }
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
+    const form = e.currentTarget;
+    const file = form.elements.namedItem("file")?.files?.[0];
+    if (source === "file" && !file) return;
     setError("");
     setSuccess("");
     setIsSubmitting(true);
 
-    fetch("/api/csrf/", { credentials: "same-origin" })
-      .then((response) => {
-        if (!response.ok) throw new Error(`Could not get CSRF token (${response.status}).`);
-        return response.json();
-      })
-      .then(({ csrfToken }) =>
-        fetch("/api/start_processing_video/", {
-          method: "POST",
-          credentials: "same-origin",
-          headers: {
-            "Content-Type": "application/json",
-            "X-CSRFToken": csrfToken,
-          },
-          body: JSON.stringify({
-            url: videoUrl.trim(),
-            language,
-            language_level: level,
-          }),
-        }),
-      )
-      .then((response) =>
-        response.json().then((data) => {
-          if (!response.ok) {
-            throw new Error(data.detail || `Request failed (${response.status}).`);
-          }
-          return data;
-        }),
-      )
-      .then(() => {
-        setSuccess("Video was accepted. Download and subtitle processing have started.");
-        setVideoUrl("");
-        setLanguage("");
-        setLevel("");
-        return refreshLibrary();
-      })
-      .catch((requestError) => {
-        setError(requestError instanceof Error ? requestError.message : "Upload failed.");
-      })
-      .finally(() => setIsSubmitting(false));
+    try {
+      const csrfResponse = await fetch("/api/csrf/", { credentials: "same-origin" });
+      if (!csrfResponse.ok) throw new Error(`Could not get CSRF token (${csrfResponse.status}).`);
+      const { csrfToken } = await csrfResponse.json();
+      const headers = { "X-CSRFToken": csrfToken };
+      let body;
+      if (source === "file") {
+        body = new FormData();
+        body.set("file", file);
+        body.set("language", language);
+        body.set("language_level", level);
+      } else {
+        headers["Content-Type"] = "application/json";
+        body = JSON.stringify({ url: videoUrl.trim(), language, language_level: level });
+      }
+      const response = await fetch("/api/start_processing_video/", {
+        method: "POST",
+        credentials: "same-origin",
+        headers,
+        body,
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.detail || `Request failed (${response.status}).`);
+      }
+      form.reset();
+      setVideoUrl("");
+      setLanguage("");
+      setLevel("");
+      setSuccess("Video accepted. You can follow its progress in the library.");
+      await refreshLibrary();
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : "Upload failed.");
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   useEffect(() => {
@@ -164,15 +190,15 @@ export default function UploadPage() {
   }, []);
 
   useEffect(() => {
-    refreshLibrary();
+    const timeoutId = window.setTimeout(refreshLibrary, 0);
+    return () => window.clearTimeout(timeoutId);
   }, [refreshLibrary]);
 
   useEffect(() => {
     const hasActiveJobs = videos.some(
       (video) =>
-        video.status === "pending" ||
-        video.status === "processing" ||
-        video.status === "ready",
+        video.mediaStatus !== "failed" &&
+        ["pending", "processing", "ready"].includes(video.status),
     );
     if (!hasActiveJobs) return undefined;
 
@@ -199,7 +225,7 @@ export default function UploadPage() {
       <Sidebar
         videos={videos}
         onClickDelete={handleDeleteVideo}
-        onRefresh={refreshLibrary}
+        onRefresh={handleLibraryRefresh}
         isRefreshing={isRefreshingLibrary}
         userName={userName}
       />
@@ -216,7 +242,7 @@ export default function UploadPage() {
             <h1>Add new video</h1>
 
             <p>
-              Paste a link to a YouTube video you'd like to learn from. Choose language and level, and we'll generate subtitles adapted to your needs.
+              Add a YouTube link or MP4 video and choose a language level for its subtitles.
             </p>
           </div>
 
@@ -225,21 +251,37 @@ export default function UploadPage() {
 
           <form className="upload-card" onSubmit={handleSubmit}>
             <div className="form-group">
-              <label htmlFor="videoUrl">Upload a video</label>
-
-              <div className="url-input-wrapper">
-                <Link2 size={19} className="url-icon" />
-
-                <input
-                  id="videoUrl"
-                  type="url"
-                  placeholder="Paste a video URL here..."
-                  value={videoUrl}
-                  onChange={(e) => setVideoUrl(e.target.value)}
-                  required
-                />
-              </div>
+              <label htmlFor="source">Video source</label>
+              <select id="source" value={source} onChange={(e) => setSource(e.target.value)}>
+                <option value="youtube">YouTube link</option>
+                <option value="file">MP4 file</option>
+              </select>
             </div>
+
+            {source === "youtube" ? (
+              <div className="form-group" key="youtube">
+                <label htmlFor="videoUrl">YouTube URL</label>
+                <div className="url-input-wrapper">
+                  <Link2 size={19} className="url-icon" />
+                  <input
+                    id="videoUrl"
+                    type="url"
+                    placeholder="Paste a YouTube URL here..."
+                    value={videoUrl}
+                    onChange={(e) => setVideoUrl(e.target.value)}
+                    required
+                  />
+                </div>
+              </div>
+            ) : (
+              <div className="form-group" key="file">
+                <label htmlFor="videoFile">MP4 video</label>
+                <div className="url-input-wrapper file-input-wrapper">
+                  <FileVideo size={19} className="url-icon" />
+                  <input id="videoFile" name="file" type="file" accept=".mp4,video/mp4" required />
+                </div>
+              </div>
+            )}
 
             <div className="select-grid">
               <div className="form-group">

@@ -1,9 +1,10 @@
 import math
-from urllib.parse import urlsplit
+
 from django.contrib.auth import get_user_model, password_validation
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
-from .const import SUPPORTED_LANGUAGES, SUPPORTED_LANGUAGE_LEVELS, ALLOWED_VIDEO_HOSTS
+
+from .const import SUPPORTED_LANGUAGE_LEVELS, SUPPORTED_LANGUAGES
 
 
 class RegisterSerializer(serializers.Serializer):
@@ -53,9 +54,7 @@ class UserDataSerializer(serializers.Serializer):
         user_model = get_user_model()
         current_user = self.instance
         if current_user and (
-            user_model.objects.filter(email__iexact=email)
-            .exclude(pk=current_user.pk)
-            .exists()
+            user_model.objects.filter(email__iexact=email).exclude(pk=current_user.pk).exists()
             or user_model.objects.filter(username__iexact=email)
             .exclude(pk=current_user.pk)
             .exists()
@@ -83,15 +82,15 @@ class LoginSerializer(serializers.Serializer):
 
 
 class StartProcessingVideoSerializer(serializers.Serializer):
-    url = serializers.URLField()
-    language = serializers.ChoiceField(choices=list(SUPPORTED_LANGUAGES.items()))
+    url = serializers.URLField(required=False)
+    file = serializers.FileField(required=False)
+    language = serializers.ChoiceField(choices=list(SUPPORTED_LANGUAGES.items()), default="en")
     language_level = serializers.ChoiceField(choices=list(SUPPORTED_LANGUAGE_LEVELS.items()))
 
-    def validate_url(self, value):
-        host = urlsplit(value).hostname
-        if host not in ALLOWED_VIDEO_HOSTS:
-            raise serializers.ValidationError("Invalid video URL. Only YouTube URLs are allowed.")
-        return value 
+    def validate(self, attrs):
+        if ("url" in attrs) == ("file" in attrs):
+            raise serializers.ValidationError("Provide either a YouTube URL or a video file.")
+        return attrs
 
 
 class VideoProgressSerializer(serializers.Serializer):

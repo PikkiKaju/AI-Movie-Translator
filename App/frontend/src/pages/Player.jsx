@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import {
   ArrowLeft, Play, Pause, SkipBack, SkipForward,
   Settings, Maximize, Minimize, Volume2
@@ -8,21 +8,23 @@ import VideoSettings from "../components/VideoSettings";
 import "../styles/watch.css";
 
 export default function WatchPage() {
-  const { videoId, subtitleId, status } = useParams();
+  const { videoId, subtitleId } = useParams();
+  return <VideoPlayer key={`${videoId}/${subtitleId}`} videoId={videoId} subtitleId={subtitleId} />;
+}
+
+function VideoPlayer({ videoId, subtitleId }) {
   const navigate = useNavigate();
 
   const videoRef = useRef(null);
   const controlsTimeoutRef = useRef(null);
-  const liveTrackRef = useRef(null);
-  const receivedCuesRef = useRef(new Set());
-
   const [video, setVideo] = useState(null);
   const [subtitle, setSubtitle] = useState(null);
-  const [videos, setVideos] = useState([]);
-  const [userName, setUserName] = useState("");
 
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [streamStatus, setStreamStatus] = useState(null);
+  const [subtitleError, setSubtitleError] = useState("");
+  const [readyThrough, setReadyThrough] = useState(0);
 
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
@@ -40,13 +42,12 @@ export default function WatchPage() {
 
 
   useEffect(() => {
+    const controller = new AbortController();
     async function fetchVideo() {
       try {
-        setLoading(true);
-        setError("");
-
         const response = await fetch("/api/library/", {
           credentials: "same-origin",
+          signal: controller.signal,
         });
 
         if (!response.ok) {
@@ -58,8 +59,6 @@ export default function WatchPage() {
         if (!Array.isArray(data)) {
           throw new Error("Invalid library data.");
         }
-
-        setVideos(data);
 
         const selectedVideo = data.find(
           (item) => String(item.id) === String(videoId)
@@ -80,150 +79,89 @@ export default function WatchPage() {
         setVideo(selectedVideo);
         setSubtitle(selectedSubtitle);
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Something went wrong.");
+        if (!controller.signal.aborted) {
+          setError(err instanceof Error ? err.message : "Something went wrong.");
+        }
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     }
 
     fetchVideo();
+    return () => controller.abort();
   }, [videoId, subtitleId]);
-
-  useEffect(() => {
-    fetch("/api/user_data/", { credentials: "same-origin" })
-      .then((response) => {
-        if (!response.ok) throw new Error("Failed to fetch user information");
-        return response.json();
-      })
-      .then((data) => setUserName(data.name))
-      .catch(() => {});
-  }, []);
 
   useEffect(() => {
     const player = videoRef.current;
 
-    if (!player || !subtitle) return;
+    if (!player || !subtitle || loading) return;
 
-    const liveTrack = player.addTextTrack(
-      "subtitles",
-      "Live subtitles",
-      subtitle.language || ""
-    );
-
-    liveTrack.mode = "hidden";
-    liveTrackRef.current = liveTrack;
-
-    const tracks = Array.from(player.textTracks);
-
-    tracks.forEach((track) => {
-      track.mode = "hidden";
-    });
-
-    const allTracks = [...tracks, liveTrack];
+    const track = player.addTextTrack("subtitles", "Live subtitles", subtitle.language);
+    track.mode = "hidden";
+    const received = new Set();
 
     const updateActiveCues = () => {
-      const activeCues = allTracks.flatMap((track) =>
-        track.activeCues ? Array.from(track.activeCues) : []
-      );
-
-      const uniqueTexts = [
-        ...new Set(
-          activeCues
-            .map((cue) => cue.text?.trim())
-            .filter(Boolean)
-        ),
-      ];
-
-      setActiveSubtitleText(uniqueTexts.join("\n"));
+      const activeCues = Array.from(track.activeCues ?? []);
+      setActiveSubtitleText(activeCues.map((cue) => cue.text).join("\n"));
     };
 
-    allTracks.forEach((track) => {
-      track.addEventListener("cuechange", updateActiveCues);
-    });
-
-    updateActiveCues();
-
-    return () => {
-      allTracks.forEach((track) => {
-        track.removeEventListener("cuechange", updateActiveCues);
-      });
-
-      liveTrackRef.current = null;
-      receivedCuesRef.current.clear();
-    };
-  }, [subtitle?.id]);
-
-  useEffect(() => {
-    if (!subtitleId) return;
-    if (status === "completed") return;
-
+    track.addEventListener("cuechange", updateActiveCues);
     const eventSource = new EventSource(
-      `/api/subtitles/${subtitleId}/realtime/`,
+      `/api/subtitles/${encodeURIComponent(subtitle.id)}/realtime/`,
       { withCredentials: true }
     );
 
     eventSource.onmessage = (event) => {
-      const data = JSON.parse(event.data);
+      let data;
+      try {
+        data = JSON.parse(event.data);
+      } catch {
+        return;
+      }
+      if (!data) return;
 
-      if (data.type === "subtitle_chunk") {
-        const track = liveTrackRef.current;
-
-        if (!track) {
-          console.warn("Live subtitle track is not ready.");
-          return;
-        }
-
-        const start = Number(data.start);
-        const end = Number(data.end);
-        const text = String(data.text ?? "");
-
-        if (
-          !Number.isFinite(start) ||
-          !Number.isFinite(end) ||
-          start < 0 ||
-          end <= start ||
-          !text.trim()
-        ) {
-          console.warn("Invalid subtitle chunk:", data);
-          return;
-        }
-
-        const cueKey = data.sequence ?? `${start}-${end}-${text}`;
-
-        if (receivedCuesRef.current.has(cueKey)) {
-          return;
-        }
-
-        const cue = new VTTCue(start, end, text);
-
-        track.addCue(cue);
-        receivedCuesRef.current.add(cueKey);
-
-        console.log("Added live subtitle:", cue);
+      if (Number.isFinite(data.ready_through)) {
+        setReadyThrough((current) => Math.max(current, data.ready_through));
       }
 
-      if (data.type === "processing_complete") {
-        console.log("Generating subtitles complete.");
-        setTimeout(() => {
-          eventSource.close();
-        }, 1000);
-      }
+      if (data.type === "subtitle_chunk" && Array.isArray(data.cues)) {
+        for (const item of data.cues) {
+          if (!item) continue;
+          const { id, start, end, text } = item;
+          if (
+            !Number.isInteger(id) ||
+            received.has(id) ||
+            !Number.isFinite(start) ||
+            !Number.isFinite(end) ||
+            start < 0 ||
+            end <= start ||
+            typeof text !== "string" ||
+            !text.trim()
+          ) continue;
 
-      if (data.type === "error") {
-        console.error(data.message);
+          const cue = new VTTCue(start, end, text);
+          cue.id = String(id);
+          track.addCue(cue);
+          received.add(id);
+        }
+        updateActiveCues();
+      } else if (data.type === "processing_complete") {
+        setStreamStatus("completed");
+        eventSource.close();
+      } else if (data.type === "processing_failed") {
+        setStreamStatus("failed");
+        setSubtitleError(data.error || "Subtitle processing failed.");
         eventSource.close();
       }
     };
 
-    eventSource.onerror = (error) => {
-      console.error("SSE connection error:", error);
-      eventSource.close();
-    };
-
     return () => {
       eventSource.close();
+      track.removeEventListener("cuechange", updateActiveCues);
+      for (const cue of Array.from(track.cues ?? [])) track.removeCue(cue);
+      track.mode = "disabled";
     };
-  }, [subtitleId, status]);
+  }, [subtitle, loading]);
 
   const togglePlay = useCallback(() => {
     const player = videoRef.current;
@@ -398,15 +336,6 @@ export default function WatchPage() {
   }
 
   useEffect(() => {
-    setPlaybackRate(1);
-    setSubtitleSize(100);
-    setSubtitlesVisible(true);
-    setSettingsOpen(false);
-    setCurrentTime(0);
-    setIsPlaying(false);
-  }, [videoId, subtitleId]);
-
-  useEffect(() => {
     function handleKeyDown(e) {
       const target = e.target;
 
@@ -459,11 +388,15 @@ export default function WatchPage() {
     );
   }
 
-  const subtitleUrl =
-    subtitle.subtitle_url ??
-    null;
-
   const videoUrl = `/api/videos/${encodeURIComponent(videoId)}/stream/`;
+  const subtitleStatus = streamStatus ?? subtitle.status;
+  const isPreparingSubtitles = ["pending", "processing", "ready"].includes(subtitleStatus);
+  const captionCoverage = Math.max(readyThrough, subtitle.ready_through ?? 0);
+  const captionNotice = subtitleStatus === "failed"
+    ? subtitleError || subtitle.error || "Subtitle processing failed."
+    : isPreparingSubtitles && currentTime >= captionCoverage
+      ? "Subtitles are still being prepared for this part."
+      : "";
   const timelineDuration = Number.isFinite(duration) && duration > 0 ? duration : 0;
   const timelinePosition = Number.isFinite(currentTime)
     ? Math.min(currentTime, timelineDuration)
@@ -504,6 +437,12 @@ export default function WatchPage() {
               preload="metadata"
               onPlay={() => setIsPlaying(true)}
               onPause={() => setIsPlaying(false)}
+              onSeeking={() => setCurrentTime(videoRef.current?.currentTime ?? 0)}
+              onSeeked={(event) => {
+                const player = event.currentTarget;
+                setCurrentTime(player.currentTime);
+                if (isPreparingSubtitles && player.currentTime >= captionCoverage) player.pause();
+              }}
               onTimeUpdate={() => setCurrentTime(videoRef.current?.currentTime ?? 0)}
               onLoadedMetadata={() => {
                 const player = videoRef.current;
@@ -528,19 +467,10 @@ export default function WatchPage() {
               onDurationChange={() => setDuration(videoRef.current?.duration ?? 0)}
               onVolumeChange={() => setVolume(videoRef.current?.volume ?? 1)}
             >
-              {subtitleUrl && (
-                <track
-                  key={subtitleUrl}
-                  kind="subtitles"
-                  src={subtitleUrl}
-                  srcLang={subtitle.language}
-                  label={`${subtitle.language} - ${subtitle.language_level}`}
-                />
-              )}
               Your browser does not support video playback.
             </video>
 
-            {subtitleUrl && subtitlesVisible && activeSubtitleText && (
+            {subtitlesVisible && activeSubtitleText && (
               <div
                 className={`subtitle-overlay ${controlsVisible ? "controls-visible" : "controls-hidden"}`}
                 style={{ fontSize: `${subtitleSize}%` }}
@@ -616,7 +546,7 @@ export default function WatchPage() {
                         onSubtitleSizeChange={handleSubtitleSizeChange}
                         subtitlesVisible={subtitlesVisible}
                         onToggleSubtitles={handleSubtitleToggle}
-                        subtitleUrl={subtitleUrl}
+                        subtitleUrl={subtitle.subtitle_url}
                       />
                     )}
                   </div>
@@ -631,7 +561,9 @@ export default function WatchPage() {
               </div>
             </div>
           </div>
-
+          {captionNotice && (
+            <p className="watch-subtitle-info caption-notice" role="status">{captionNotice}</p>
+          )}
         </section>
       </main>
     </div>

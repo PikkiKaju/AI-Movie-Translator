@@ -7,3 +7,6 @@ __pycache__/
 tests/
 .postman/
 .env
+/App/backend/db.sqlite3
+/App/backend/db.local.sqlite3*
+/App/backend/media/

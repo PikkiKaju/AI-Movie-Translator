@@ -14,10 +14,8 @@ Including another URLconf
     1. Import the include() function: from django.urls import include, path
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
-from django.conf import settings
-from django.conf.urls.static import static
-from django.contrib import admin
-from django.urls import path
+
+from api.stream import caption_events, video_stream
 from api.views import (
     CsrfTokenView,
     DeleteLibraryVideoView,
@@ -25,28 +23,41 @@ from api.views import (
     LoginView,
     RegisterView,
     StartProcessingVideoView,
+    StartSubtitlesView,
     SupportedOptionsView,
     UserDataView,
     VideoProgressView,
-    VideoStreamView,
-    real_time_subs_view,
 )
+from django.contrib import admin
+from django.urls import path
 
 urlpatterns = [
-    path('admin/', admin.site.urls),
+    path("admin/", admin.site.urls),
     path("api/csrf/", CsrfTokenView.as_view(), name="csrf_token"),
     path("api/login/", LoginView.as_view(), name="login"),
     path("api/register/", RegisterView.as_view(), name="register"),
-    path("api/start_processing_video/", StartProcessingVideoView.as_view(), name="start_processing_video"),
+    path(
+        "api/start_processing_video/",
+        StartProcessingVideoView.as_view(),
+        name="start_processing_video",
+    ),
     path("api/options/", SupportedOptionsView.as_view(), name="supported_options"),
     path("api/library/", LibraryView.as_view(), name="library"),
-    path("api/library/<uuid:video_id>/", DeleteLibraryVideoView.as_view(), name="delete_library_video"),
-    path("api/videos/<uuid:video_id>/progress/", VideoProgressView.as_view(), name="video_progress"),
-    path("api/videos/<uuid:video_id>/stream/", VideoStreamView.as_view(), name="video_stream"),
+    path(
+        "api/library/<uuid:video_id>/",
+        DeleteLibraryVideoView.as_view(),
+        name="delete_library_video",
+    ),
+    path(
+        "api/videos/<uuid:video_id>/progress/", VideoProgressView.as_view(), name="video_progress"
+    ),
+    path("api/videos/<uuid:video_id>/stream/", video_stream, name="video_stream"),
     path("api/account/", UserDataView.as_view(), name="account"),
     path("api/user_data/", UserDataView.as_view(), name="user_data"),
-    path("api/subtitles/<uuid:subtitle_id>/realtime/",  real_time_subs_view, name="get_real_time_subs"),
+    path(
+        "api/subtitles/<uuid:subtitle_id>/start/",
+        StartSubtitlesView.as_view(),
+        name="start_subtitles",
+    ),
+    path("api/subtitles/<uuid:subtitle_id>/realtime/", caption_events, name="get_real_time_subs"),
 ]
-
-if settings.DEBUG:
-    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

@@ -55,11 +55,12 @@ export default function Sidebar({
                 key={video.subtitleId}
                 videoId={video.videoId}
                 title={video.title}
-                url={video.url}
+                mediaStatus={video.mediaStatus}
                 subtitleId={video.subtitleId}
                 language={video.language}
                 level={video.level}
                 status={video.status}
+                error={video.error}
                 progress={video.progress}
                 onClickDelete={onClickDelete}
               />

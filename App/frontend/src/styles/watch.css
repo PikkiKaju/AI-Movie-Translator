@@ -60,6 +60,11 @@
   white-space: nowrap;
 }
 
+.caption-notice {
+  margin: 12px 0 0;
+  white-space: normal;
+}
+
 /* Content */
 
 .watch-content {

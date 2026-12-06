@@ -88,7 +88,7 @@ export default function AccountPage() {
 
   async function handleDelete() {
     const confirmed = window.confirm(
-      "Usunięcie konta skasuje też wszystkie Twoje filmy i napisy. Kontynuować?",
+      "Delete your account and remove its videos and subtitles from your library?",
     );
     if (!confirmed) return;
 

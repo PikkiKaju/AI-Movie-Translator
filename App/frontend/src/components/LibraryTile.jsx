@@ -4,15 +4,16 @@ import { useNavigate } from "react-router-dom";
 export default function LibraryTile({
   videoId,
   title,
-  url,
+  mediaStatus,
   subtitleId,
   language,
   level,
   status,
+  error,
   progress = 0,
   onClickDelete,
 }) {
-  const canPlay = status === "ready" || status === "completed";
+  const canPlay = mediaStatus === "ready" && (status === "ready" || status === "completed");
   const numericProgress = Number(progress);
   const progressValue = canPlay
     ? Math.max(0, Math.min(100, Number.isFinite(numericProgress) ? numericProgress : 0))
@@ -25,7 +26,7 @@ export default function LibraryTile({
   }
 
   function handleDelete() {
-    if (window.confirm(`Are you sure you want to delete "${title}" with itssubtitles?`)) {
+    if (window.confirm(`Are you sure you want to delete "${title}" with its subtitles?`)) {
       onClickDelete?.(videoId);
     }
   }
@@ -40,7 +41,9 @@ export default function LibraryTile({
         <div className="library-tile-bottom-row">
           <div className="library-tile-meta-row">
             <span className="library-tile-meta">{language} · {level}</span>
-            <span className="library-tile-status">{status}</span>
+            <span className="library-tile-status" title={error || undefined}>
+              {mediaStatus === "failed" ? "failed" : status}
+            </span>
           </div>
 
           <div className="library-tile-actions">
@@ -48,7 +51,7 @@ export default function LibraryTile({
               type="button"
               className="tile-action play"
               aria-label={`Play ${title}`}
-              disabled={!canPlay || !url}
+              disabled={!canPlay}
               onClick={() => handlePlay()}
             >
               <Play size={16} />

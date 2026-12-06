@@ -561,6 +561,19 @@ button {
   box-shadow: 0 0 0 0 rgba(32, 44, 66, 0);
 }
 
+.file-input-wrapper input {
+  height: auto;
+  min-width: 0;
+}
+
+.file-input-wrapper input::file-selector-button {
+  margin-right: 10px;
+  padding: 6px 9px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
 .input-hint {
   font-size: 12px;
   color: #9aa2af;
