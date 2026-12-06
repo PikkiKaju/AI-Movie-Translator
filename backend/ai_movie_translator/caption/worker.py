@@ -23,6 +23,7 @@ from ai_movie_translator.caption.audio import (
 )
 from ai_movie_translator.caption.db import CaptionBatch, CaptionJob, TranscriptWindow
 from ai_movie_translator.caption.stitch import stitch_window
+from ai_movie_translator.caption.whisperx_adapter import TranscriptionError
 from ai_movie_translator.media.media import Media, video_path_for
 from text_simplifier.llm_client import LLMRequestError, LLMResponseError
 from text_simplifier.simplifier import (
@@ -68,7 +69,9 @@ async def process_caption_job(
         await _process_job(sessions, media_dir, job_id, pipeline)
     except Exception as exc:
         _logger.exception("Caption job %s failed", job_id)
-        if isinstance(exc, (AudioExtractionError, LLMRequestError, LLMResponseError)):
+        if isinstance(
+            exc, (AudioExtractionError, TranscriptionError, LLMRequestError, LLMResponseError)
+        ):
             reason = str(exc)
         else:
             reason = "Caption processing failed."

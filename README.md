@@ -6,7 +6,8 @@ Lokalny backend do generowania napisów do filmów dostosowanych do wybranego po
 
 React korzysta z Django do logowania, obsługi biblioteki i zapisywania postępu oglądania. Django
 przekazuje żądania pobierania filmów i generowania napisów do FastAPI. Oba serwery używają osobnych
-baz SQLite. W tej wersji FastAPI generuje przykładowe napisy za pomocą adapterów testowych.
+baz SQLite. FastAPI domyślnie korzysta z adapterów testowych. Opcjonalnie można włączyć
+prawdziwą transkrypcję przez WhisperX zgodnie z instrukcją poniżej.
 Django tworzy lokalną bazę `App/backend/db.local.sqlite3`. Ścieżkę można ustawić przez
 `DJANGO_DB_PATH`.
 
@@ -60,6 +61,35 @@ uv run uvicorn ai_movie_translator.main:create_app --factory --port 8002
 Otwórz [endpoint `/api/health`](http://127.0.0.1:8002/api/health), aby sprawdzić, czy serwer może
 wykonać zapytanie do SQLite. Jeśli baza jest dostępna, serwer zwróci `{"status":"ok"}`.
 Aplikacja przygotowuje plik bazy danych `data/app.sqlite3` przy uruchomieniu.
+
+## Transkrypcja przez WhisperX
+
+Z katalogu głównego uruchom FastAPI z dodatkiem `whisperx`. Klasyfikacja CEFR i upraszczanie
+korzystają nadal z adapterów testowych.
+
+Linux i macOS:
+
+```bash
+CAPTION_TRANSCRIBER=whisperx uv run --locked --extra whisperx uvicorn ai_movie_translator.main:create_app --factory --port 8002
+```
+
+Windows (PowerShell):
+
+```powershell
+$env:CAPTION_TRANSCRIBER = "whisperx"
+uv run --locked --extra whisperx uvicorn ai_movie_translator.main:create_app --factory --port 8002
+```
+
+WhisperX ładuje angielski model `base.en` na CPU przy pierwszej transkrypcji. Pierwsze
+uruchomienie może pobrać wagi modelu. Zmienna `WHISPERX_MODEL` pozwala wybrać inny model,
+np. `small.en`, lub wskazać katalog z zapisanym modelem. Na Windowsie zainstaluj wersję FFmpeg
+z bibliotekami współdzielonymi (wydanie „shared”) i dodaj jej katalog `bin` do `PATH`.
+Pakiety PyTorch wymagane przez ten dodatek są dostępne dla Windows x64 i macOS na Apple Silicon.
+
+Aby sprawdzić transkrypcję w aplikacji, dodaj film ponownie i wybierz C2. Na tym poziomie
+odtwarzacz pokaże rozpoznany tekst. Wcześniejszy wpis w bibliotece nadal wskazuje na poprzednie
+zadanie. Nowa transkrypcja jest zapisywana osobno od testowej i może posłużyć do wygenerowania
+napisów na innym poziomie.
 
 ## Przesyłanie i odtwarzanie filmów
 

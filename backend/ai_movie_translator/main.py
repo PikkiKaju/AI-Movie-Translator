@@ -1,6 +1,7 @@
 """FastAPI application and database readiness check."""
 
 import asyncio
+import os
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager, suppress
 from functools import partial
@@ -15,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 from ai_movie_translator.background import WorkQueue, run_worker
 from ai_movie_translator.caption.api import router as caption_router
 from ai_movie_translator.caption.mocks import MockRewriteClient, mock_classify, mock_transcribe
+from ai_movie_translator.caption.whisperx_adapter import WhisperXTranscriber
 from ai_movie_translator.caption.worker import (
     CaptionPipeline,
     interrupt_caption_jobs,
@@ -31,6 +33,24 @@ from ai_movie_translator.youtube.worker import (
 from text_simplifier.simplifier import SubtitleSimplifier
 
 
+def _configured_caption_pipeline() -> CaptionPipeline:
+    mode = os.getenv("CAPTION_TRANSCRIBER", "mock")
+    simplifier = SubtitleSimplifier(MockRewriteClient(), mock_classify)
+    if mode == "mock":
+        return CaptionPipeline("mock", mock_transcribe, mock_classify, simplifier)
+    if mode == "whisperx":
+        model = os.getenv("WHISPERX_MODEL", "base.en").strip()
+        if not model:
+            raise ValueError("WHISPERX_MODEL must contain a model name or path.")
+        return CaptionPipeline(
+            key=f"whisperx-v1:{model}",
+            transcribe=WhisperXTranscriber(model),
+            classify=mock_classify,
+            simplifier=simplifier,
+        )
+    raise ValueError("CAPTION_TRANSCRIBER must be 'mock' or 'whisperx'.")
+
+
 def create_app(
     database_path: Path | None = None,
     *,
@@ -41,12 +61,7 @@ def create_app(
     """Create an app with its own SQLite database and media directory."""
     path = database_path if database_path is not None else DEFAULT_DATABASE_PATH
     media_path = (media_dir if media_dir is not None else path.parent / "videos").resolve()
-    pipeline = caption_pipeline or CaptionPipeline(
-        key="mock",
-        transcribe=mock_transcribe,
-        classify=mock_classify,
-        simplifier=SubtitleSimplifier(MockRewriteClient(), mock_classify),
-    )
+    pipeline = caption_pipeline or _configured_caption_pipeline()
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncGenerator[dict[str, object], None]:

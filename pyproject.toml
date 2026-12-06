@@ -15,6 +15,25 @@ dependencies = [
     "yt-dlp[default]>=2025.11.12",
 ]
 
+[project.optional-dependencies]
+whisperx = [
+    "whisperx==3.8.6",
+    # WhisperX pins these versions. Direct entries let uv select CPU wheels.
+    "torch",
+    "torchaudio",
+    "torchvision",
+]
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu", marker = "platform_machine == 'x86_64' and sys_platform == 'linux' or platform_machine == 'AMD64' and sys_platform == 'win32'" }
+torchaudio = { index = "pytorch-cpu", marker = "platform_machine == 'x86_64' and sys_platform == 'linux' or platform_machine == 'AMD64' and sys_platform == 'win32'" }
+torchvision = { index = "pytorch-cpu", marker = "platform_machine == 'x86_64' and sys_platform == 'linux' or platform_machine == 'AMD64' and sys_platform == 'win32'" }
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
 [dependency-groups]
 dev = [
     "pyright>=1.1.390,<2",
@@ -27,7 +46,8 @@ requires = ["hatchling>=1.27,<2"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["backend/ai_movie_translator", "backend/text_simplifier"]
+packages = ["backend/ai_movie_translator", "backend/text_simplifier", "backend/Transcriber"]
+exclude = ["/backend/Transcriber/test.py", "/backend/Transcriber/test1.mp3"]
 
 [tool.ruff]
 target-version = "py311"
