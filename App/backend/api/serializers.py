@@ -93,6 +93,10 @@ class StartProcessingVideoSerializer(serializers.Serializer):
         return attrs
 
 
+class VideoTitleSerializer(serializers.Serializer):
+    title = serializers.CharField(max_length=255, allow_blank=False, trim_whitespace=True)
+
+
 class VideoProgressSerializer(serializers.Serializer):
     current_time = serializers.FloatField(min_value=0)
     duration = serializers.FloatField(min_value=0, required=False)

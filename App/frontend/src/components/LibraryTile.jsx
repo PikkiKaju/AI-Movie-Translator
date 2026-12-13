@@ -1,4 +1,5 @@
 import { Play, Trash2 } from "lucide-react";
+import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 export default function LibraryTile({
@@ -12,6 +13,7 @@ export default function LibraryTile({
   error,
   progress = 0,
   onClickDelete,
+  onRename,
 }) {
   const canPlay = mediaStatus === "ready" && (status === "ready" || status === "completed");
   const numericProgress = Number(progress);
@@ -20,9 +22,64 @@ export default function LibraryTile({
     : 0;
     
   const navigate = useNavigate();
+  const [isEditingTitle, setIsEditingTitle] = useState(false);
+  const [titleDraft, setTitleDraft] = useState(title);
+  const savingTitleRef = useRef(false);
+  const cancellingRenameRef = useRef(false);
 
   function handlePlay() {
     navigate(`/player/${videoId}/${subtitleId}/${status}`);
+  }
+
+  function startRenaming() {
+    setTitleDraft(title);
+    setIsEditingTitle(true);
+  }
+
+  async function saveTitle() {
+    if (savingTitleRef.current || cancellingRenameRef.current) return;
+
+    const nextTitle = titleDraft.trim();
+    if (nextTitle === title) {
+      setIsEditingTitle(false);
+      return;
+    }
+
+    savingTitleRef.current = true;
+    try {
+      if (await onRename?.(videoId, nextTitle)) {
+        setIsEditingTitle(false);
+      }
+    } finally {
+      savingTitleRef.current = false;
+    }
+  }
+
+  function cancelRenaming() {
+    cancellingRenameRef.current = true;
+    setTitleDraft(title);
+    setIsEditingTitle(false);
+    window.setTimeout(() => {
+      cancellingRenameRef.current = false;
+    }, 0);
+  }
+
+  function handleTitleBlur() {
+    if (cancellingRenameRef.current) {
+      cancellingRenameRef.current = false;
+      return;
+    }
+    saveTitle();
+  }
+
+  function handleTitleKeyDown(event) {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      saveTitle();
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      cancelRenaming();
+    }
   }
 
   function handleDelete() {
@@ -35,7 +92,31 @@ export default function LibraryTile({
     <article className={`library-tile ${canPlay ? "ready" : "unavailable"}`}>
       <div className="library-tile-main">
         <div className="library-tile-info">
-          <span className="library-tile-title">{title}</span>
+          {isEditingTitle ? (
+            <input
+              autoFocus
+              aria-label="Video title"
+              className="library-tile-title-input"
+              maxLength={255}
+              value={titleDraft}
+              onChange={(event) => setTitleDraft(event.target.value)}
+              onBlur={handleTitleBlur}
+              onKeyDown={handleTitleKeyDown}
+            />
+          ) : (
+            <span
+              className="library-tile-title"
+              title="Double-click to rename"
+              role="button"
+              tabIndex={0}
+              onDoubleClick={startRenaming}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") startRenaming();
+              }}
+            >
+              {title}
+            </span>
+          )}
         </div>
 
         <div className="library-tile-bottom-row">

@@ -7,6 +7,7 @@ import { useNavigate } from "react-router-dom";
 export default function Sidebar({
   videos = [],
   onClickDelete,
+  onRename,
   onRefresh,
   isRefreshing = false,
   userName = "",
@@ -63,6 +64,7 @@ export default function Sidebar({
                 error={video.error}
                 progress={video.progress}
                 onClickDelete={onClickDelete}
+                onRename={onRename}
               />
             ))}
           </div>

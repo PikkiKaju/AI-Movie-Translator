@@ -217,10 +217,35 @@ body {
   text-decoration: underline;
 }
 
+.account-logout-button {
+  width: 100%;
+  height: 42px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--navy);
+  background: white;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s;
+}
+
+.account-logout-button:hover:not(:disabled) {
+  border-color: var(--navy);
+  background: #f7f8fa;
+}
+
+.account-logout-button:disabled {
+  color: var(--muted);
+  background: #f3f4f6;
+  cursor: not-allowed;
+}
+
 .account-delete-button {
   width: 100%;
   height: 30px;
-  margin-top: 20px;
+  margin-top: 10px;
   border: none;
   border-radius: 0px;
   color: #fff;

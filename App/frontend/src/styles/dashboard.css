@@ -288,12 +288,37 @@ button {
 }
 
 .library-tile-title {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
   overflow: hidden;
   color: var(--text);
+  background: transparent;
   font-size: 13px;
   font-weight: 600;
+  text-align: left;
   text-overflow: ellipsis;
   white-space: nowrap;
+  cursor: text;
+}
+
+.library-tile-title:focus-visible {
+  border-radius: 3px;
+  outline: 2px solid var(--navy);
+  outline-offset: 2px;
+}
+
+.library-tile-title-input {
+  width: 100%;
+  min-width: 0;
+  padding: 1px 3px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--text);
+  background: white;
+  font-size: 13px;
+  font-weight: 600;
 }
 
 .library-tile-meta-row {

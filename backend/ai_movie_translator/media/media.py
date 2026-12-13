@@ -23,7 +23,11 @@ from ai_movie_translator.media.media_probe import (
     probe_mp4,
 )
 from ai_movie_translator.youtube.db import YouTubeDownload
-from ai_movie_translator.youtube.download import normalize_youtube_url
+from ai_movie_translator.youtube.download import (
+    YouTubeDownloadError,
+    get_youtube_title,
+    normalize_youtube_url,
+)
 
 router = APIRouter(prefix="/api/media", tags=["media"])
 
@@ -51,6 +55,7 @@ class YouTubeRequest(BaseModel):
 class DownloadInfo(BaseModel):
     media_id: UUID
     status: Literal["queued", "downloading", "failed"]
+    title: str | None = None
     error: str | None = None
 
 
@@ -135,6 +140,14 @@ async def queue_download(request: Request, body: YouTubeRequest) -> DownloadInfo
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
         ) from exc
 
+    try:
+        title = await run_in_threadpool(get_youtube_title, url)
+    except YouTubeDownloadError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(exc),
+        ) from exc
+
     engine = cast(AsyncEngine, request.state.database_engine)
     queue = cast(WorkQueue, request.state.work_queue)
     media_id = uuid4()
@@ -142,7 +155,7 @@ async def queue_download(request: Request, body: YouTubeRequest) -> DownloadInfo
         session.add(YouTubeDownload(id=media_id, url=url, status="queued"))
         await session.commit()
     queue.put_nowait(("youtube", media_id))
-    return DownloadInfo(media_id=media_id, status="queued")
+    return DownloadInfo(media_id=media_id, status="queued", title=title)
 
 
 @router.get("/{media_id}")

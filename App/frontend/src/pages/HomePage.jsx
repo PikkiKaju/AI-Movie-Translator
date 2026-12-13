@@ -121,6 +121,42 @@ export default function UploadPage() {
       });
   }
 
+  async function handleRenameVideo(videoId, title) {
+    try {
+      const csrfResponse = await fetch("/api/csrf/", { credentials: "same-origin" });
+      if (!csrfResponse.ok) {
+        throw new Error(`Could not get CSRF token (${csrfResponse.status}).`);
+      }
+      const { csrfToken } = await csrfResponse.json();
+      const response = await fetch(`/api/library/${encodeURIComponent(videoId)}/`, {
+        method: "PATCH",
+        credentials: "same-origin",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRFToken": csrfToken,
+        },
+        body: JSON.stringify({ title }),
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        const detail = data.detail || data.title?.[0];
+        throw new Error(typeof detail === "string" ? detail : "Could not rename video.");
+      }
+
+      const data = await response.json();
+      setVideos((currentVideos) =>
+        currentVideos.map((video) =>
+          video.videoId === videoId ? { ...video, title: data.title } : video,
+        ),
+      );
+      setError("");
+      return true;
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : "Could not rename video.");
+      return false;
+    }
+  }
+
   async function handleSubmit(e) {
     e.preventDefault();
     const form = e.currentTarget;
@@ -225,6 +261,7 @@ export default function UploadPage() {
       <Sidebar
         videos={videos}
         onClickDelete={handleDeleteVideo}
+        onRename={handleRenameVideo}
         onRefresh={handleLibraryRefresh}
         isRefreshing={isRefreshingLibrary}
         userName={userName}

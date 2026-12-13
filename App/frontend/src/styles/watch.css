@@ -104,11 +104,11 @@
 .subtitle-overlay {
   position: absolute;
   z-index: 2;
-  left: 50%;
+  left: 0;
   bottom: 95px;
-  max-width: 84%;
+  width: 100%;
+  max-width: 100%;
   padding: 6px 12px;
-  transform: translateX(-50%);
   border-radius: 8px;
   background: rgba(0, 0, 0, 0.48);
   color: #fff;

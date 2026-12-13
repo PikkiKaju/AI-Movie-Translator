@@ -20,6 +20,7 @@ export default function AccountPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   useEffect(() => {
     fetch("/api/account/", { credentials: "same-origin" })
@@ -115,6 +116,31 @@ export default function AccountPage() {
     }
   }
 
+  async function handleLogout() {
+    setError("");
+    setSuccess("");
+    setIsLoggingOut(true);
+
+    try {
+      const csrfToken = await getCsrfToken();
+      const response = await fetch("/api/logout/", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "X-CSRFToken": csrfToken },
+      });
+
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(getError(data, "Could not sign out."));
+      }
+
+      navigate("/login", { replace: true });
+    } catch (requestError) {
+      setError(requestError.message);
+      setIsLoggingOut(false);
+    }
+  }
+
   return (
     <AuthLayout
       title="Your account"
@@ -127,7 +153,7 @@ export default function AccountPage() {
             value={name}
             onChange={(event) => setName(event.target.value)}
             required
-            disabled={isLoading || isSaving || isDeleting}
+            disabled={isLoading || isSaving || isDeleting || isLoggingOut}
           />
         </AuthField>
 
@@ -138,7 +164,7 @@ export default function AccountPage() {
             value={email}
             onChange={(event) => setEmail(event.target.value)}
             required
-            disabled={isLoading || isSaving || isDeleting}
+            disabled={isLoading || isSaving || isDeleting || isLoggingOut}
           />
         </AuthField>
 
@@ -148,7 +174,7 @@ export default function AccountPage() {
         <button
           type="submit"
           className="auth-button"
-          disabled={!hasChanges || isLoading || isSaving || isDeleting}
+          disabled={!hasChanges || isLoading || isSaving || isDeleting || isLoggingOut}
         >
           {isSaving ? "Saving..." : "Save changes"}
         </button>
@@ -159,9 +185,18 @@ export default function AccountPage() {
 
         <button
           type="button"
+          className="account-logout-button"
+          onClick={handleLogout}
+          disabled={isLoading || isSaving || isDeleting || isLoggingOut}
+        >
+          {isLoggingOut ? "Signing out..." : "Sign out"}
+        </button>
+
+        <button
+          type="button"
           className="account-delete-button"
           onClick={handleDelete}
-          disabled={isLoading || isSaving || isDeleting}
+          disabled={isLoading || isSaving || isDeleting || isLoggingOut}
         >
           {isDeleting ? "Deleting..." : "Delete account"}
         </button>

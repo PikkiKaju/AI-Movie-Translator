@@ -21,6 +21,7 @@ from api.views import (
     DeleteLibraryVideoView,
     LibraryView,
     LoginView,
+    LogoutView,
     RegisterView,
     StartProcessingVideoView,
     StartSubtitlesView,
@@ -35,6 +36,7 @@ urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/csrf/", CsrfTokenView.as_view(), name="csrf_token"),
     path("api/login/", LoginView.as_view(), name="login"),
+    path("api/logout/", LogoutView.as_view(), name="logout"),
     path("api/register/", RegisterView.as_view(), name="register"),
     path(
         "api/start_processing_video/",

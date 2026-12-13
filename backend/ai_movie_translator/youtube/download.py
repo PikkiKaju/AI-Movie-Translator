@@ -56,6 +56,45 @@ def normalize_youtube_url(url: str) -> str:
     return f"https://www.youtube.com/watch?v={video_id}"
 
 
+def get_youtube_title(url: str) -> str:
+    """Read the actual YouTube title without downloading the video."""
+    canonical_url = normalize_youtube_url(url)
+    command = [
+        sys.executable,
+        "-m",
+        "yt_dlp",
+        "--ignore-config",
+        "--no-plugin-dirs",
+        "--no-cache-dir",
+        "--no-playlist",
+        "--no-warnings",
+        "--skip-download",
+        "--socket-timeout",
+        "10",
+        "--retries",
+        "1",
+        "--print",
+        "%(title)j",
+    ]
+    if shutil.which("node") is not None:
+        command.extend(("--js-runtimes", "node"))
+    command.extend(("--", canonical_url))
+
+    result = _run(command, Path.cwd(), 15, "YouTube title lookup")
+    if result.returncode:
+        raise YouTubeDownloadError(
+            "Could not read the YouTube video title. Check that the video is available."
+        )
+
+    try:
+        title = json.loads(result.stdout.decode("utf-8").strip())
+    except (UnicodeDecodeError, ValueError):
+        raise YouTubeDownloadError("YouTube returned an invalid video title.") from None
+    if not isinstance(title, str) or not title.strip():
+        raise YouTubeDownloadError("YouTube returned an empty video title.")
+    return title.strip()
+
+
 def download_youtube_video(url: str, destination: Path) -> float:
     """Download, validate, and publish an MP4 in the caller's job directory."""
     canonical_url = normalize_youtube_url(url)

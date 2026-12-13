@@ -1,7 +1,6 @@
 """Browser-facing Django routes and the client for the private processing service."""
 
 import math
-from urllib.parse import parse_qs, urlsplit
 from uuid import UUID
 
 import httpx
@@ -26,6 +25,7 @@ from .serializers import (
     RegisterSerializer,
     StartProcessingVideoSerializer,
     UserDataSerializer,
+    VideoTitleSerializer,
     VideoProgressSerializer,
 )
 
@@ -190,6 +190,14 @@ class LoginView(APIView):
         return Response({"detail": "Signed in successfully."})
 
 
+class LogoutView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        logout(request._request)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
 class StartProcessingVideoView(APIView):
     permission_classes = [IsAuthenticated]
 
@@ -204,9 +212,9 @@ class StartProcessingVideoView(APIView):
                     media = _processing_request(
                         client, "POST", "/api/media/from-url", json={"url": url}
                     )
-                    parts = urlsplit(url)
-                    video_id = parse_qs(parts.query).get("v", [None])[0]
-                    title = f"YouTube · {video_id or parts.path.rstrip('/').rsplit('/', 1)[-1]}"
+                    title = media.get("title")
+                    if not isinstance(title, str) or not title.strip():
+                        raise ProcessingError(_INVALID_RESPONSE, status.HTTP_502_BAD_GATEWAY)
                 else:
                     file = data["file"]
                     media = _processing_request(
@@ -440,6 +448,14 @@ class VideoProgressView(
 
 class DeleteLibraryVideoView(APIView):
     permission_classes = [IsAuthenticated]
+
+    def patch(self, request, video_id):
+        video = get_object_or_404(Video, id=video_id, user=request.user)
+        serializer = VideoTitleSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        video.title = serializer.validated_data["title"]
+        video.save(update_fields=["title", "updated_at"])
+        return Response({"title": video.title}, status=status.HTTP_200_OK)
 
     def delete(self, request, video_id):
         video = get_object_or_404(Video, id=video_id, user=request.user)
