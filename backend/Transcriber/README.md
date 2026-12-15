@@ -46,8 +46,8 @@ Przykład do aplikacji:
 ```python
 # pierwsze uruchomienie - pobranie modelu lub załadowanie w przypadku kolejnych instalacji:
 # pobranie modelu z internetu trwa: 2 minuty
-# pierwsze uruchomienia trwa około 15 sekund + transkybcja
-# każde kolejne uruchomienia około 15 sekund dla minutowego fragmentu
+# pierwsze uruchomienia trwa około 15 sekund (pobranie wag) + transkybcja
+# każde kolejna transkybcja około 15 sekund dla minutowego fragmentu
 transcriber = Transcriber()
 
 # załadowanie audio
