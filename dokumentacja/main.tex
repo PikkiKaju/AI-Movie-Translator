@@ -739,7 +739,7 @@ Na rysunku~\ref{fig:architecture} przedstawiono drogę materiału od formularza 
 \draw[both] (cefr) -- (llm);
 \draw[flow] ([yshift=2mm]llm.east) -- ++(1,0) -| node[pos=0.75,tag]{Wynik\\upraszczania} ([xshift=17mm]api.south);
 \node[store,text width=3.8cm] (provider) at (5.6,-7.75) {\textbf{Dostawca modelu}\\LM Studio, OpenAI lub OpenRouter};
-\draw[both] ([yshift=-2mm]llm.east) -- ++(1,0) -| node[pos=0.75,tag]{Chat\\Completions} (provider.south);
+\draw[both] ([yshift=-2mm]llm.east) -- ++(1,0) -| node[pos=0.75,tag]{Chat Completions,\\HTTPX} (provider.south);
 \end{tikzpicture}
 \caption{Architektura aplikacji i przepływ danych. Dwukierunkowa strzałka między klasyfikatorem a modułem LLM oznacza ponowną ocenę uproszczonego tekstu.}
 \label{fig:architecture}
