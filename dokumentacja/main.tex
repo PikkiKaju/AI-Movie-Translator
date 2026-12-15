@@ -1,0 +1,764 @@
+\documentclass[12pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[polish]{babel}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\selectlanguage{polish}
+\usepackage{graphicx}
+\usepackage{biblatex}
+\usepackage{csquotes}
+\addbibresource{bib.bib}
+\usepackage{float}
+
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta}
+
+\definecolor{codebg}{RGB}{240,243,247}
+
+\lstdefinestyle{pythonstyle}{
+    language=Python,
+    backgroundcolor=\color{codebg},
+    basicstyle=\ttfamily\small\color{black},
+    keywordstyle=\bfseries,
+    commentstyle=\itshape\color{gray},
+    stringstyle=\color{black},
+    numbers=left,
+    numberstyle=\tiny\color{gray},
+    numbersep=12pt,
+    stepnumber=1,
+    showstringspaces=false,
+    breaklines=true,
+    breakatwhitespace=false,
+    keepspaces=true,
+    columns=fullflexible,
+    frame=none,
+    xleftmargin=8pt,
+    xrightmargin=8pt,
+    aboveskip=12pt,
+    belowskip=12pt,
+    tabsize=4,
+    captionpos=b
+}
+
+
+\begin{document}
+
+
+\nocite{*}
+
+\pagenumbering{gobble}
+\clearpage
+\begin{figure}[h]
+\centering
+\includegraphics{media/ps-logo.png}
+\end{figure}
+\hspace{3cm}
+\begin{center}Dokumentacja projektowa\end{center}
+\begin{center}MLA 2026/2027\end{center}
+\hspace{3cm}
+\begin{center}\large\textbf{Aplikacje uczenia maszynowego \\w systemach interakcji człowiek-maszyna}\end{center}
+\hspace{7cm}
+\begin{flushright}Kierunek: Informatyka
+\end{flushright}
+\begin{flushright}Członkowie zespołu:
+\par
+\textit{Stanisław Krawiec}
+\par
+\textit{Kamil Nocoń}
+\par
+\textit{Magdalena Śnietura}
+\par
+\textit{Igor Żmuda}
+\end{flushright}
+\vfill
+\begin{center}Gliwice, 2026/2027\end{center}
+
+\newpage
+\pagenumbering{arabic}
+\tableofcontents
+
+
+\newpage
+\section{Wprowadzenie}
+
+\subsection{Cel projektu}
+Celem projektu jest zaprojektowanie i implementacja aplikacji umożliwiającej generowanie uproszczonych napisów do filmów wybranych przez użytkownika na platformie YouTube lub przesłanych w formacie MP4. Głównym założeniem jest umożliwienie osobom uczącym się języków obcych oglądania materiałów, których oryginalny język wykracza poza ich aktualny poziom znajomości języka, przy jednoczesnym korzystaniu z napisów dostosowanych do ich umiejętności językowych. Projekt obejmuje zaprojektowanie rozwiązania, dobór odpowiednich komponentów i technologii, implementację poszczególnych modułów aplikacji, a także przeprowadzenie testów.
+
+\subsection{Zespół projektowy}
+Imię i nazwisko :: Rola w projekcie :: Zadania projektowe
+\par
+Magdalena Śnietura -- projekt i implementacja frontendu oraz backendu Django aplikacji
+
+\newpage
+
+\section{Założenia projektowe}
+\begin{itemize}
+    \item Użytkownik powinien mieć możliwość podania linku do filmu na platformie YouTube.
+    \item Użytkownik powinien mieć możliwość wyboru docelowego poziomu języka.
+    \item Aplikacja powinna generować uproszczoną wersję napisów na podstawie oryginalnego materiału. Uproszczenie tekstu powinno być dostosowane do wybranego poziomu znajomości języka i powinno uwzględniać nie tylko poziom słownictwa, ale też konstrukcji gramatycznych.
+    \item Wygenerowane napisy powinny zachowywać znaczenie oryginalnej wypowiedzi.
+    \item Zdania z oryginalnego materiału, które nie przekraczają wybranego poziomu języka nie powinny zostać zmienione.
+    \item Aplikacja powinna umożliwiać wyświetlanie wygenerowanych napisów w synchronizacji z filmem.
+    \item Interfejs powinien być intuicyjny i łatwy w obsłudze.
+    \item Generowanie napisów powinno odbywać się w możliwie krótkim czasie.
+    \item Aplikacja powinna informować użytkownika o błędach i problemach występujących podczas przetwarzania materiału.
+    \item Aplikacja powinna umożliwiać zakładanie kont użytkowników, pozwalających na przechowywanie informacji o wcześniej przetworzonych filmach, a także zarządzanie nimi.
+    \item Aplikacja powinna umożliwiać zapisywanie i przywracanie postępu oglądania filmów.
+    \item Aplikacja powinna umożliwiać dostosowywanie parametrów odtwarzania wideo oraz wyświetlania napisów, takich jak poziom głośności czy rozmiar czcionki napisów.
+\end{itemize}
+\newpage
+
+\section{Implementacja}
+\subsection{Frontend}
+
+Frontend aplikacji został zaimplementowany w języku JavaScript z wykorzystaniem składni JSX oraz biblioteki React, w oparciu o funkcyjne komponenty. Stan interfejsu, obejmujący m.in. dane formularzy, komunikaty o błędach, status ładowania czy ustawienia odtwarzacza, zarządzany jest lokalnie w komponentach za pomocą hooków React, takich jak `useState`, `useEffect`, `useRef` i `useCallback`. W projekcie nie zastosowano odrębnej biblioteki do zarządzania stanem globalnym. Za nawigację pomiędzy widokami odpowiada React Router, a definicje poszczególnych tras znajdują się w pliku `App.jsx`.
+
+Warstwa wizualna aplikacji opiera się na standardowych arkuszach stylów CSS, bez wykorzystania zewnętrznego frameworka UI. Style zostały podzielone na obszary odpowiadające poszczególnym częściom systemu, takim jak strony logowania i rejestracji, strona główna, panel biblioteki oraz odtwarzacz wideo. Ikony wykorzystane w projekcie pochodza z biblioteki Lucide React.
+
+Komunikacja z backendem odbywa się za pośrednictwem wbudowanego interfejsu Fetch API. Mechanizm uwierzytelniania opiera się na plikach cookies, natomiast żądania modyfikujące dane, m.in. logowanie czy usuwanie konta, dodatkowo zabezpieczono tokenem CSRF.
+
+Odtwarzanie materiałów wideo realizowane jest z wykorzystaniem natywnego elementu HTML5 `<video>`. Napisy są przesyłane do przeglądarki na bieżąco za pomocą mechanizmu Server-Sent Events (SSE), obsługiwanego przez interfejs `EventSource`. Otrzymywane segmenty napisów (cue) są następnie dodawane do natywnej ścieżki tekstowej przeglądarki (`TextTrack`/`VTTCue`) i wyświetlane za pomocą własnej nakładki interfejsu.
+
+Główne technologie wykorzystane w warstwie frontendowej: React 19, React Router 7, Vite 8, JavaScript/JSX, CSS, Lucide React, Fetch API, HTML5 Video oraz Server-Sent Events (SSE).
+
+\subsection{Widoki aplikacji}
+\begin{itemize}
+\item \textbf{Strona rejestracji}
+\\
+Strona ta umożliwia rejestrację nowych użytkowników. Należy wpisać swoje imię (nazwa użytkownika), mail a także hasło do konta, które spełnia standardy bezpieczeństwa, np. minimum 8 znaków. Po kliknięciu przycisku \textit{Create accaunt} konto dla użytkownika zostaje utworzone. Jeśli pojawią się jakieś błędy, wyświetla się odpowiednia informacja.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=1\textwidth]{media/register.png}
+    \label{fig:register}
+\end{figure}
+
+\item \textbf{Strona logowania}
+\\
+Strona ta umożliwia logowanie do utworzonego konta. Należy wpisać odpowiedniego maila a także hasło do konta. Jeśli dane są poprawne to po kliknięciu przycisku \textit{Log In} użytkownik zostaje przeniesiony na główną stronę aplikacji. Jeśli pojawią się jakieś błędy, wyświetla się odpowiednia informacja.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=1\textwidth]{media/log_in.png}
+    \label{fig:log_in}
+\end{figure}
+
+\item \textbf{Strona odzyskiwania konta}
+\\
+Strona ta umożliwia odzyskanie zapomnianego hasła do konta.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=1\textwidth]{media/forgot_password.png}
+    \label{fig:forgot_password}
+\end{figure}
+
+\item \textbf{Strona główna}
+\\
+Na stronie głównej użytkownik ma możliwość przesłania filmiku do przetworzenia. Aplikacja oferuje możliwość przesłania pliku w formacie MP4 lub linka do pliku na platformie YouTube. Użytkownik ma także obowiązek wybrać język oraz poziom języka, na którym będą wygenerowane napisy. Po kliknięciu przycisku \textit{Upload video} materiał jest przesyłany do przetworzenia i pojawia się w bibliotece użytkownika. W przypadku błędów wyświetlana jest odpowiednia informacja.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=1\textwidth]{media/home_page.png}
+    \label{fig:home_page}
+\end{figure}
+
+Na stronie głównej, z boku ekranu, znajduje się również rozwijany panel boczny zawierający bibliotekę wszystkich przesłanych filmów. Przy każdym tytule wyświetlane są informacje dotyczące postępu przetwarzania, języka oraz poziomu napisów, a także pasek wskazujący postęp oglądania filmu.
+
+Dostępne są trzy akcje: zmiana tytułu, usunięcie filmu oraz jego odtworzenie. Aby zmienić tytuł, należy dwukrotnie kliknąć jego aktualną nazwę, a następnie wpisać nowy tytuł i zatwierdzić go klawiszem Enter lub klikając poza obszarem edycji. Odtwarzanie filmu rozpoczyna się po kliknięciu przycisku z ikoną trójkąta, natomiast usunięcie go jest możliwe za pomocą przycisku z ikoną kosza na śmieci. Dla filmów, które są jeszcze przetwarzane lub dla których przetwarzanie nie powiodło się, ich kafelki są wyszarzone i dostępny jest tylko przycisk usuwania.
+
+U dołu panelu znajduje się również przycisk zawierający nazwę użytkownika, który umożliwia przejście do strony zarządzania kontem.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=1\textwidth]{media/sidebar.png}
+    \label{fig:sidebar}
+\end{figure}
+
+\item \textbf{Odtwarzacz}
+\\
+Strona odtwarzacza wideo umożliwia oglądanie, przewijanie oraz zatrzymywanie filmu. W trybie okienkowym u góry ekranu wyświetlany jest tytuł filmu, język oraz poziom napisów oraz strzałka umożliwiająca powrót na stronę główną. Centralną część strony zajmuje odtwarzacz wideo. Na dole odtwarzacza znajduje się pasek postępu odtwarzania oraz zestaw przycisków umożliwiających sterowanie materiałem. Dostępne funkcje obejmują kolejno rozpoczęcie i zatrzymanie odtwarzania, przewijanie filmu o 10 sekund do tyłu lub do przodu, regulację głośności oraz przełączenie w tryb pełnoekranowy.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=1\textwidth]{media/player.png}
+    \label{fig:player}
+\end{figure}
+Dodatkowo dostępna jest ikona koła zębatego, której kliknięcie otwiera ustawienia pozwalające dostosować parametry odtwarzania filmu oraz wyświetlanych napisów. Możliwa jest zmiana prędkości odtwarzania, rozmiar napisów oraz wyłączenie napisów lub wybór pomiędzy oryginalnymi  a uproszczonymi.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=1\textwidth]{media/player_options.png}
+    \label{fig:player_options}
+\end{figure}
+W trybie pełnoekranowym są dostępne te same opcje co w trybie okienkowym, jednak po kilku sekundach braku aktywności znikają, aby nie zaburzać imersji oglądania. Po kliknięciu lub poruszeniu kursorem pojawiają się znowu.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{media/full_screen.png}
+    \label{fig:full_screen}
+\end{figure}
+
+\item \textbf{Zarządzanie kontem}
+\\
+Strona ta umożliwia zmianę nazwy użytkownika oraz maila, a także wylogowanie i usunięcie konta.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{media/my_account.png}
+    \label{fig:my_account}
+\end{figure}
+
+\end{itemize}
+
+\newpage
+\subsection{Backend aplikacji}
+\subsubsection{Backend Django}
+
+Backend aplikacji został zaimplementowany z wykorzystaniem frameworka Django. Odpowiada on za obsługę kont użytkowników, zarządzanie uprawnieniami, przechowywanie biblioteki filmów, zapisywanie postępu oglądania oraz udostępnianie interfejsu API wykorzystywanego przez frontend.
+
+W projekcie wykorzystano Python 3.12, Django 6.1, Django REST Framework, SQLite, HTTPX oraz Uvicorn. Konfiguracja projektu znajduje się w pliku \textit{settings.py}, definicje tras API w \textit{urls.py}, a główna logika obsługi żądań została umieszczona w \textit{views.py}.
+
+\par\medskip
+\noindent\textbf{Modele danych i ich wzajemne relacje}
+\par\smallskip
+
+Struktura danych aplikacji opiera się na trzech podstawowych modelach: \textit{Video}, \textit{Subtitles} oraz \textit{VideoProgress}.
+
+\begin{itemize}
+    
+\item \textit{Video} przechowuje informacje o filmie, w tym jego właściciela, tytuł, źródłowy adres URL, długość oraz identyfikator przypisany przez usługę FastAPI.
+\item \textit{Subtitles} reprezentuje wariant napisów powiązany z danym filmem. Zawiera informacje o języku, poziomie trudności CEFR, statusie przetwarzania oraz identyfikatorze zadania.
+\item \textit{VideoProgress} odpowiada za zapisywanie pozycji odtwarzania filmu przez konkretnego użytkownika oraz informacji o ukończeniu materiału.
+
+\end{itemize}
+
+Zastosowane relacje między modelami umożliwiają wygodny dostęp do powiązanych danych, na przykład poprzez \textit{video.subtitles}. Dodatkowo w bazie danych zdefiniowano ograniczenia unikalności, które zapobiegają tworzeniu zduplikowanych rekordów. W przypadku napisów unikalność dotyczy kombinacji filmu, języka i poziomu CEFR, natomiast postęp oglądania jest przypisany do unikalnej pary użytkownik-film. 
+
+\par\medskip
+\noindent\textbf{Walidacja danych wejściowych}
+\par\smallskip
+
+Do weryfikacji danych przesyłanych przez frontend wykorzystano serializery biblioteki Django REST Framework. Odpowiadają one za sprawdzanie poprawności formatu i wartości parametrów przed przekazaniem ich do dalszej obsługi.
+
+Przykładem jest \textit{StartProcessingVideoSerializer}, który wymaga wskazania dokładnie jednego źródła materiału: pliku wideo albo adresu URL. Fragment odpowiedzialny za tę walidację przedstawiono w listingu~\ref{lst:source-validation}.
+
+\begin{lstlisting}[style=pythonstyle, caption={Walidacja źródła materiału wideo}, label={lst:source-validation}]
+def validate(self, attrs):
+    if ("url" in attrs) == ("file" in attrs):
+        raise serializers.ValidationError(
+            "Provide either a YouTube URL or a video file."
+        )
+    return attrs
+\end{lstlisting}
+
+Zastosowany warunek pozwala odrzucić zarówno żądania zawierające oba pola, jak i te, w których nie podano żadnego źródła. Poprawne jest wyłącznie przekazanie jednego z nich.
+
+Walidacja obejmuje również dane dotyczące postępu oglądania. \textit{VideoProgressSerializer} sprawdza, czy przekazany czas odtwarzania jest wartością nieujemną i skończoną. Odrzucane są zatem zarówno wartości ujemne, jak i `NaN` oraz nieskończoność, które mogłyby prowadzić do nieprawidłowych obliczeń postępu.
+
+
+\par\medskip
+\noindent\textbf{Obsługa biblioteki filmów}
+\par\smallskip
+
+Za udostępnianie biblioteki użytkownika odpowiada \textit{LibraryView}. Widok zwraca listę filmów wraz z powiązanymi informacjami o napisach, stanie przetwarzania oraz postępie oglądania.
+
+W celu ograniczenia liczby zapytań do bazy danych zastosowano mechanizmy \textit{prefetch\_related} oraz `\textit{Prefetch}. Pozwalają one pobrać powiązane napisy i informacje o postępie oglądania z wyprzedzeniem, zamiast wykonywać osobne zapytanie dla każdego filmu podczas przygotowywania odpowiedzi. Jest to szczególnie istotne w przypadku bibliotek zawierających większą liczbę materiałów.
+
+Widok przygotowuje ujednoliconą odpowiedź dla frontendu, mimo że część aktualnych informacji o statusach pochodzi z zewnętrznej usługi FastAPI. Dzięki temu interfejs korzysta z jednego endpointu biblioteki, bez konieczności samodzielnego łączenia danych pochodzących z kilku usług.
+
+\par\medskip
+\noindent\textbf{Uwierzytelnianie i kontrola dostępu do zasobów}
+\par\smallskip
+
+Widoki wymagające zalogowania korzystają z uprawnienia \textit{IsAuthenticated} dostępnego w Django REST Framework. Dodatkowo przy operacjach dotyczących filmów weryfikowane jest, czy wskazany materiał należy do aktualnie zalogowanego użytkownika.
+
+Przykładowy sposób pobierania filmu z uwzględnieniem jego właściciela przedstawiono w listingu~\ref{lst:owner-check}.
+
+\begin{lstlisting}[style=pythonstyle, caption={Weryfikacja właściciela filmu}, label={lst:owner-check}]
+video = get_object_or_404(
+    Video,
+    id=video_id,
+    user=request.user,
+)
+\end{lstlisting}
+
+Dzięki temu samo podanie identyfikatora filmu nie umożliwia uzyskania dostępu do zasobu należącego do innego użytkownika. Jeśli materiał nie istnieje lub nie jest własnością osoby wykonującej żądanie, backend zwraca odpowiedź informującą o braku dostępu do zasobu.
+
+Zasada ta jest stosowana między innymi przy zmianie nazwy filmu, jego usuwaniu oraz zapisywaniu postępu oglądania. Obsługę logowania i wylogowania realizują odpowiednio \textit{LoginView} i \textit{LogoutView}. Żądania modyfikujące dane korzystają dodatkowo z mechanizmu ochrony CSRF.
+
+\textbf{Zapisywanie postępu oglądania}
+
+Za zapisywanie postępu odtwarzania odpowiada \textit{VideoProgressView}. Po przeprowadzeniu walidacji danych widok aktualizuje istniejący rekord użytkownika lub tworzy nowy, jeśli dany film nie był wcześniej odtwarzany.
+
+Fragment implementacji przedstawiono w listingu~\ref{lst:progress-update}.
+
+\begin{lstlisting}[style=pythonstyle, caption={Aktualizacja postępu oglądania filmu}, label={lst:progress-update}]
+with transaction.atomic():
+    progress, _ = VideoProgress.objects.update_or_create(
+        user=request.user,
+        video=video,
+        defaults={
+            "current_time": data["current_time"],
+            "is_completed": data["is_completed"],
+            "subtitles": subtitle,
+        },
+    )
+\end{lstlisting}
+
+\par\medskip
+\noindent\textbf{Usuwanie plików powiązanych z rekordami Django}
+\par\smallskip
+
+Usunięcie rekordu z bazy danych nie oznacza automatycznego usunięcia odpowiadającego mu pliku z systemu plików. Z tego względu widok \textit{DeleteLibraryVideoView} realizuje dodatkową obsługę usuwania fizycznych plików powiązanych z filmem i napisami.
+
+Przed usunięciem rekordów backend zbiera informacje o lokalizacjach powiązanych plików. Następnie usuwa dane z bazy, a później odpowiednie pliki z dysku. Analogiczny mechanizm wykorzystywany jest podczas usuwania konta użytkownika.
+
+Mechanizm ten obejmuje pliki zarządzane przez Django. Usunięcie wpisu z biblioteki nie usuwa automatycznie materiału przechowywanego przez FastAPI.
+
+\par\medskip
+\noindent\textbf{Konfiguracja środowiska}
+\par\smallskip
+
+Obecna konfiguracja backendu jest przeznaczona do lokalnego środowiska programistycznego. Parametr `DEBUG` jest włączony, a lista dozwolonych hostów ograniczona do adresów lokalnych. Przed wdrożeniem aplikacji w środowisku produkcyjnym konieczne jest odpowiednie dostosowanie konfiguracji bezpieczeństwa. Obejmuje to przede wszystkim ustawienie bezpiecznego klucza `SECRET\_KEY`, wyłączenie trybu debugowania, skonfigurowanie dozwolonych hostów oraz dostosowanie zabezpieczeń plików cookies do docelowego środowiska.
+
+\newpage
+\subsubsection{Backend FastAPI}
+
+Usługa FastAPI odpowiada za przygotowanie materiału do odtwarzania i koordynację generowania napisów. Film jest przechowywany na dysku, a jego metadane, zadania, transkrypcje i gotowe partie napisów trafiają do osobnej bazy SQLite obsługiwanej przez SQLAlchemy. Rozdzielenie identyfikatora filmu i identyfikatora zadania pozwala powiązać z jednym nagraniem kilka wariantów angielskich napisów o różnym stopniu trudności.
+
+\subsubsection*{Przygotowanie filmu}
+
+W przypadku przesłania pliku MP4 usługa wykorzystuje program \texttt{ffprobe} do sprawdzenia formatu, czasu trwania oraz obecności obrazu zakodowanego w standardzie H.264 i dźwięku AAC. Po poprawnej weryfikacji zwraca kod HTTP 201 wraz z identyfikatorem materiału.
+
+W przypadku adresu YouTube usługa od razu zwraca kod HTTP 202 oraz identyfikator materiału. Pobieranie za pomocą \texttt{yt-dlp} odbywa się w tle. W razie potrzeby program FFmpeg przekształca pobrany materiał do wymaganego formatu MP4. Od momentu uzyskania stanu \texttt{ready} oba źródła obsługiwane są w ten sam sposób.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}llp{0.38\linewidth}@{}}
+\hline
+Metoda & Ścieżka względem \texttt{/api} & Przeznaczenie \\
+\hline
+POST & \texttt{/media} & Przesłanie pliku MP4 \\
+POST & \texttt{/media/from-url} & Zlecenie pobrania filmu \\
+GET & \texttt{/media/\{media\_id\}} & Stan materiału \\
+GET & \texttt{/media/\{media\_id\}/video} & Odtwarzanie filmu \\
+POST & \texttt{/media/\{media\_id\}/jobs} & Zlecenie generowania napisów \\
+GET & \texttt{/jobs/\{job\_id\}} & Stan i postęp zadania \\
+GET & \texttt{/jobs/\{job\_id\}/events} & Strumień napisów \\
+\hline
+\end{tabular}
+\caption{Operacje FastAPI wykorzystywane przez Django}
+\label{tab:processing-api}
+\end{table}
+
+Pobieranie filmów i generowanie napisów korzystają ze wspólnej kolejki. Jedna procedura działająca w tle wykonuje zadania kolejno. Pozwala to ograniczyć liczbę jednoczesnych operacji obciążających komputer, ale kolejne zadania muszą poczekać na zakończenie poprzednich. W tym czasie API nadal obsługuje zapytania o postęp oraz udostępnia gotowe dane.
+
+\subsubsection*{Podział nagrania i synchronizacja napisów}
+
+Aby udostępnić pierwsze napisy przed zakończeniem transkrypcji całego filmu, aplikacja przetwarza nagranie w kolejnych oknach o długości do 45 sekund. FFmpeg wyodrębnia z pierwszej ścieżki audio jednokanałowy plik MP3 o częstotliwości próbkowania 16~kHz. Z każdej dostępnej strony okna dołączane są maksymalnie trzy sekundy dźwięku. W ten sposób wypowiedź rozpoczęta tuż przed granicą okna może zostać rozpoznana w całości.
+
+Przykładowo, dla filmu trwającego ponad 93 sekundy pierwsze dwa fragmenty audio obejmują przedziały 0--48~s oraz 42--93~s. WhisperX podaje czas względem początku przekazanego fragmentu. Wypowiedź wykryta w drugim fragmencie w przedziale 2--5~s przypada zatem na przedział 44--47~s filmu. Do obu wartości należy dodać 42 sekundy, ponieważ w drugim pliku znajduje się również dźwięk poprzedzający właściwe okno.
+
+Funkcja \texttt{stitch\_window} wstrzymuje publikację wypowiedzi wchodzących w obszar wspólny do czasu uzyskania kolejnej transkrypcji. Porównuje tekst i przedziały czasowe obu rozpoznań, aby odróżnić powtórnie rozpoznaną wypowiedź od tych samych słów wypowiedzianych po raz drugi. Jeżeli dostępne są czasy wszystkich słów, funkcja może również połączyć dwa częściowe rozpoznania na podstawie wspólnego końca pierwszego i początku drugiego fragmentu.
+
+\subsubsection{Integracja Django z FastAPI}
+
+Przetwarzanie materiałów wideo i generowanie napisów nie są jednak realizowane bezpośrednio przez Django. Operacje te zostały wydzielone do osobnej usługi opartej na FastAPI. Backend Django pełni w tym przypadku rolę pośrednika, to znaczy przekazuje żądania do usługi przetwarzającej, zapisuje identyfikatory utworzonych zadań, a następnie udostępnia frontendowi informacje o ich statusie. Takie rozwiązanie pozwala oddzielić logikę biznesową aplikacji od czasochłonnych operacji związanych z przetwarzaniem multimediów.
+
+Komunikacja z usługą FastAPI odbywa się za pomocą biblioteki HTTPX. W przypadku standardowych żądań wykorzystywany jest klient synchroniczny, natomiast do przekazywania strumieni wideo i napisów zastosowano klienta asynchronicznego. Obie usługi korzystają z odrębnych baz danych. Django przechowuje identyfikator materiału w polu \texttt{processing\_media\_id} rekordu \textit{Video}, a identyfikator zadania w polu \texttt{processing\_job\_id} rekordu \textit{Subtitles}. Dzięki temu może odpytać FastAPI o konkretny wariant napisów po ponownym otwarciu filmu.
+
+\par\medskip
+\noindent\textbf{Dodawanie filmów i obsługa zadań asynchronicznych}
+\par\smallskip
+
+Za rozpoczęcie procesu dodawania filmu odpowiada widok \textit{StartProcessingVideoView}. Po zweryfikowaniu danych wejściowych przekazuje on żądanie do usługi FastAPI, która rozpoczyna przygotowywanie materiału i zwraca identyfikator filmu. Dopiero po otrzymaniu poprawnej odpowiedzi Django tworzy odpowiadające mu rekordy \textit{Video} i \textit{Subtitles}.
+
+Zapis powiązanych danych odbywa się w ramach transakcji bazodanowej. Fragment implementacji przedstawiono w listingu~\ref{lst:video-transaction}.
+
+\begin{lstlisting}[style=pythonstyle, caption={Transakcyjne tworzenie rekordu filmu i napisów}, label={lst:video-transaction}]
+with transaction.atomic():
+    video = Video.objects.create(
+        user=request.user,
+        title=title[:255],
+        url=url,
+        duration=duration or 0,
+        processing_media_id=media_id,
+    )
+    subtitle = Subtitles.objects.create(
+        video=video,
+        language=data["language"],
+        language_level=data["language_level"],
+    )
+\end{lstlisting}
+
+Zastosowanie \textit{transaction.atomic()} sprawia, że utworzenie powiązanych rekordów jest traktowane jako jedna operacja. W przypadku niepowodzenia zapisu jednego z nich pozostałe zmiany również zostają wycofane. Zapobiega to powstawaniu niekompletnych danych w bazie.
+
+Samo przetwarzanie filmu odbywa się niezależnie od czasu odpowiedzi endpointu. Backend może potwierdzić przyjęcie zadania, zanim jego realizacja zostanie zakończona. Frontend uzyskuje następnie informacje o aktualnym stanie procesu za pośrednictwem API.
+
+Generowanie napisów inicjowane jest osobno przez \textit{StartSubtitlesView}. Widok weryfikuje, czy użytkownik jest właścicielem filmu oraz czy materiał został już przygotowany. Następnie zleca wygenerowanie napisów usłudze FastAPI i zapisuje otrzymany identyfikator zadania w odpowiednim rekordzie \textit{Subtitles}. Dzięki temu Django może później sprawdzać stan przetwarzania bez konieczności utrzymywania całego procesu w pamięci.
+
+
+\par\medskip
+\noindent\textbf{Komunikacja z FastAPI i obsługa błędów}
+\par\smallskip
+
+Komunikacja z zewnętrzną usługą przetwarzającą została skupiona w pomocniczej funkcji \textit{\_processing\_request}. Odpowiada ona za wysyłanie żądań HTTP, odbieranie odpowiedzi w formacie JSON oraz obsługę błędów związanych z komunikacją.
+
+W przypadku niedostępności FastAPI lub problemów z połączeniem backend zwraca odpowiedź `503 Service Unavailable`. Fragment obsługi tego przypadku przedstawiono w listingu~\ref{lst:connection-error}.
+
+\begin{lstlisting}[style=pythonstyle, caption={Obsługa błędów połączenia z usługą FastAPI}, label={lst:connection-error}]
+try:
+    response = client.request(method, path, **kwargs)
+except httpx.RequestError:
+    raise ProcessingError(
+        _UNAVAILABLE,
+        status.HTTP_503_SERVICE_UNAVAILABLE,
+    ) from None
+\end{lstlisting}
+
+Jeżeli natomiast usługa zwróci odpowiedź o nieprawidłowym formacie, może zostać zwrócony status `502 Bad Gateway`. Takie podejście pozwala przekazywać frontendowi ujednolicone komunikaty o błędach, zamiast ujawniać szczegóły wewnętrznych wyjątków.
+
+Dodatkowo funkcja \textit{\_media\_state} odpowiada za weryfikację statusów przetwarzania materiałów wideo. Uwzględnia ona między innymi stany `queued`, `downloading`, `ready` oraz `failed`. Analogiczną rolę dla zadań związanych z napisami pełni \textit{\_subtitle\_state}, która przekształca statusy zwracane przez FastAPI na wartości wykorzystywane w aplikacji, uwzględniając również możliwość częściowej gotowości napisów.
+
+\par\medskip
+\noindent\textbf{Przekazywanie filmu i napisów w formie strumienia}
+
+Backend Django pełni również funkcję kontrolowanej bramy dostępu do materiałów przechowywanych i udostępnianych przez FastAPI. Widok \textit{video\_stream} weryfikuje, czy użytkownik jest zalogowany i czy posiada dostęp do wskazanego filmu, a następnie przekazuje żądanie do zewnętrznej usługi.
+
+Istotnym elementem tego mechanizmu jest obsługa nagłówka HTTP `Range`, wykorzystywanego przez przeglądarkowy odtwarzacz wideo do pobierania wybranych fragmentów materiału. Dzięki przekazywaniu tego nagłówka możliwe jest między innymi przewijanie filmu bez konieczności pobierania całego pliku od początku. Django nie musi przy tym wczytywać całego materiału do pamięci przed rozpoczęciem przesyłania odpowiedzi.
+
+Napisy są przekazywane w formie zdarzeń Server-Sent Events (SSE). Widok \textit{caption\_events} sprawdza uprawnienia użytkownika do filmu i wybranego wariantu napisów, a następnie przekazuje zdarzenia otrzymywane z FastAPI. Za wspólną obsługę tego rodzaju połączeń odpowiada funkcja \textit{\_relay}, wykorzystująca asynchronicznego klienta HTTPX oraz mechanizm `StreamingHttpResponse`.
+
+Zastosowanie przesyłania strumieniowego pozwala przekazywać kolejne porcje danych na bieżąco, bez konieczności buforowania całej odpowiedzi. W przypadku strumienia napisów przekazywany jest również nagłówek `Last-Event-ID`, który umożliwia wznowienie odbioru zdarzeń od odpowiedniego miejsca.
+
+\newpage
+\subsection{Moduły AI/ML}
+\subsubsection{Moduł transkrypcji WhisperX}
+Moduł transkrypcji odpowiada za przekształcenie anglojęzycznej ścieżki dźwiękowej w listę segmentów tekstowych. Każdy segment zawiera rozpoznaną wypowiedź oraz czas jej rozpoczęcia i zakończenia. Tekst można przekazać do dalszego przetwarzania, natomiast znaczniki czasu wykorzystać do synchronizacji napisów z filmem.
+
+Moduł zaimplementowano w języku Python w klasie \texttt{Transcriber}. Do rozpoznawania mowy wykorzystano rodzinę modeli Whisper opracowaną przez OpenAI~\cite{WhisperPaper}. Wybrany wariant jest uruchamiany za pośrednictwem biblioteki WhisperX, która obsługuje m.in. wykrywanie fragmentów mowy oraz przetwarzanie ich w partiach~\cite{WhisperXPaper,WhisperXDocs}.
+
+
+\subsubsection*{Konfiguracja i ładowanie modelu}
+
+Klasa \texttt{Transcriber} ładuje model podczas inicjalizacji. Jak pokazano na rysunku~\ref{fig:whisperx-konfiguracja}, domyślnie wykorzystuje wariant \texttt{small.en}, język angielski oraz typ obliczeń \texttt{int8}.
+
+Nazwę modelu można zmienić za pomocą parametru konstruktora, dzięki czemu możliwe jest porównywanie poszczególnych wariantów przy zachowaniu tego samego sposobu przetwarzania nagrań.
+
+Przy automatycznym wyborze urządzenia moduł korzysta z CUDA, jeżeli środowisko ją obsługuje. W pozostałych przypadkach obliczenia są wykonywane na procesorze CPU. Ta sama instancja klasy może przetwarzać kolejne pliki z wykorzystaniem wcześniej załadowanego modelu.
+
+Przy pierwszym uruchomieniu wagi modelu są pobierane z Hugging Face i zapisywane lokalnie. Podczas kolejnych uruchomień mogą być wczytywane bezpośrednio z dysku, bez konieczności ponownego pobierania.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{media/transcriber.png}
+    \caption{Domyślna konfiguracja klasy \texttt{Transcriber}}
+    \label{fig:whisperx-konfiguracja}
+\end{figure}
+
+
+\subsubsection*{Wczytanie nagrania i wykonanie transkrypcji}
+
+Metoda \texttt{load\_audio()} przyjmuje ścieżkę do pliku MP3. Sprawdza, czy plik istnieje oraz czy posiada rozszerzenie \texttt{.mp3}. Jeżeli któryś z warunków nie jest spełniony, metoda zgłasza wyjątek \texttt{ValueError}.
+
+Po przeprowadzeniu walidacji biblioteka WhisperX wykorzystuje program FFmpeg do zdekodowania pliku do jednokanałowego sygnału audio o częstotliwości próbkowania 16~kHz.
+
+Na rysunku~\ref{fig:whisperx-implementacja} przedstawiono metody \texttt{transcribe()} oraz \texttt{\_load\_model()}.
+
+Metoda \texttt{transcribe()} przekazuje do WhisperX próbki audio, wielkość partii oraz parametr \texttt{chunkSize}, a następnie zwraca listę rozpoznanych segmentów. Parametr \texttt{chunkSize} określa maksymalną długość łączonych fragmentów mowy i domyślnie wynosi 8 sekund.
+
+Metoda \texttt{\_load\_model()} odpowiada za załadowanie wybranego modelu z uwzględnieniem urządzenia, języka, typu obliczeń oraz liczby wątków procesora.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.76\textwidth]{media/load_transcribe.png}
+    \caption{Metody wykonywania transkrypcji i ładowania modelu w klasie \texttt{Transcriber}}
+    \label{fig:whisperx-implementacja}
+\end{figure}
+
+
+\subsubsection*{Struktura pliku wynikowego}
+
+Metoda \texttt{transcribe()} zwraca segmenty do kodu wywołującego. Dodatkowo metoda \texttt{save\_result()} umożliwia zapisanie otrzymanych wyników do pliku JSON w kodowaniu UTF-8.
+
+Na rysunku~\ref{fig:whisperx-output} przedstawiono pierwsze trzy segmenty przykładowego wyniku transkrypcji. Każdy obiekt zawiera następujące pola:
+
+\begin{itemize}
+    \item \texttt{text} -- treść rozpoznanej wypowiedzi.
+    
+    \item \texttt{start} -- czas rozpoczęcia segmentu w sekundach, liczony od początku nagrania.
+    
+    \item \texttt{end} -- czas zakończenia segmentu w sekundach, liczony od początku nagrania.
+    
+    \item \texttt{avg\_logprob} -- wartość pomocnicza z procesu rozpoznawania, odpowiadająca średniemu logarytmicznemu prawdopodobieństwu rozpoznanej sekwencji.
+\end{itemize}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{media/output.png}
+    \caption{Fragment pliku JSON z wynikiem transkrypcji nagrania MP3}
+    \label{fig:whisperx-output}
+\end{figure}
+
+W pierwszym segmencie pole \texttt{start} ma wartość 0{,}031, natomiast pole \texttt{end} wynosi 5{,}718. Oznacza to, że rozpoznany tekst odpowiada fragmentowi nagrania od 0{,}031 do 5{,}718 sekundy.
+
+Podczas tworzenia napisów wartości te pozwalają określić moment pojawienia się oraz zniknięcia tekstu na ekranie, umożliwiając jego synchronizację z odtwarzanym materiałem wideo.
+
+\newpage
+\subsubsection{Moduł klasyfikacji poziomu CEFR}
+
+
+\subsubsection{Moduł upraszczania napisów z użyciem LLM}
+
+Zadaniem modułu \texttt{text\_simplifier} jest dostosowanie angielskich napisów do poziomu CEFR wybranego przez użytkownika. Jednostką przetwarzania jest pojedynczy napis, czyli fragment wypowiedzi wyświetlany w określonym przedziale czasu. Może on obejmować część zdania lub kilka krótkich zdań. Każdy napis ma identyfikator, czas rozpoczęcia i zakończenia, tekst oraz poziom trudności wyznaczony przez klasyfikator CEFR-BERT.
+
+\subsubsection*{Dobór wypowiedzi i przygotowanie polecenia}
+
+Klasa \texttt{SubtitleSimplifier} porównuje poziom każdego napisu z poziomem docelowym zgodnie z kolejnością A1, A2, B1, B2, C1, C2. Jeżeli użytkownik wybierze poziom A2, napisy ocenione jako A1 lub A2 zachowują oryginalną treść. Gdy wszystkie napisy w danej partii spełniają ten warunek, aplikacja pomija wywołanie modelu językowego.
+
+W pozostałych przypadkach model otrzymuje cały bieżący dialog oraz maksymalnie dwie poprzednie wypowiedzi w oryginalnym brzmieniu. Dzięki temu przy upraszczaniu odpowiedzi może uwzględnić treść wcześniejszego pytania. Osobna lista identyfikatorów wskazuje, które wypowiedzi ma przekształcić. Polecenie określa styl odpowiedni dla danego poziomu oraz wymaga zachowania nazw własnych, faktów, przeczeń i intencji rozmówców.
+
+Czas wyświetlania napisu wpływa na zalecaną długość tekstu. W projekcie przyjęto 17 znaków na sekundę, z dolną granicą 12 znaków dla krótkich wypowiedzi. Dla napisu widocznego przez trzy sekundy model otrzymuje zatem wskazówkę, aby zmieścić tekst w 51 znakach. Program nie obcina dłuższych odpowiedzi, ponieważ mogłoby to zmienić sens wypowiedzi.
+
+\begin{lstlisting}[style=pythonstyle, caption={Wyznaczanie zalecanej liczby znaków napisu}, label={lst:caption-budget}]
+def _char_budget(cue: SourceCue) -> int:
+    return max(12, int((cue.end - cue.start) * 17))
+\end{lstlisting}
+
+\subsubsection*{Komunikacja z modelem i sprawdzanie odpowiedzi}
+
+Klient \texttt{ChatCompletionsClient} korzysta z interfejsu zgodnego z OpenAI Chat Completions. Umożliwia to uruchomienie modelu lokalnie w LM Studio lub skorzystanie z usług OpenAI bądź OpenRouter. Wybrane zostały te interfejsy ze względu na ich wcześniejszą znajomość, a co za tym idzie także wygodę wykorzystania. Przy korzystaniu z usług zewnętrznych poza komputer użytkownika trafia tekst dialogu wraz z kontekstem. Pliki wideo i audio pozostają na komputerze.
+
+W żądaniu przekazywany jest schemat JSON określający strukturę odpowiedzi~\cite{LMStudioStructured}. Model zwraca jedynie identyfikatory i nowe teksty. Aplikacja sprawdza za pomocą biblioteki Pydantic strukturę danych, a następnie weryfikuje, czy każdy oczekiwany identyfikator wystąpił dokładnie raz i czy tekst jest niepusty. Na podstawie identyfikatorów przypisuje wyniki do oryginalnych przedziałów czasu, nawet jeśli model zmienił kolejność wypowiedzi.
+
+\subsubsection*{Ponowna ocena poziomu językowego}
+
+Klasyfikator CEFR-BERT ocenia każdą wygenerowaną wersję. Jeżeli część napisów nadal przekracza poziom docelowy, aplikacja zleca jedną korektę tylko tych wypowiedzi. Model otrzymuje oryginał, poprzednią propozycję oraz poziom przypisany jej przez klasyfikator. Po ponownej klasyfikacji program wybiera wersję o niższym poziomie trudności, a przy jednakowych ocenach preferuje krótszą.
+
+W tabeli~\ref{tab:caption-example} przedstawiono przykładowy przebieg upraszczania do poziomu A2. Teksty i oceny dobrano w celu zilustrowania algorytmu.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{lll}
+\hline
+Etap & Treść napisu & Ocena CEFR \\
+\hline
+Oryginał & We cannot postpone the meeting. & B2 \\
+Pierwsza próba & We can't put off the meeting. & B1 \\
+Korekta & We can't have the meeting later. & A2 \\
+\hline
+\end{tabular}
+\caption{Przykład zastąpienia czasownika złożonego prostszą konstrukcją}
+\label{tab:caption-example}
+\end{table}
+
+Jeśli obie propozycje przekraczają poziom docelowy, aplikacja zachowuje wybraną wersję i oznacza ją flagą \texttt{above\_target}. Liczba takich napisów jest dostępna w statusie zadania. Ocena klasyfikatora dotyczy trudności językowej. Zachowanie znaczenia pozostaje osobnym kryterium, którego aplikacja nie sprawdza automatycznie.
+
+Od korekty językowej należy odróżnić ponowienie żądania po błędnej odpowiedzi, np. po pominięciu identyfikatora. Zarówno przy pierwszym uproszczeniu, jak i przy korekcie program dopuszcza po jednym takim ponowieniu. Kolejna niepoprawna odpowiedź kończy zadanie błędem. Wcześniej zapisane partie napisów pozostają dostępne.
+
+\newpage
+\subsection{Integracja modułów aplikacji}
+
+Na rysunku~\ref{fig:architecture} przedstawiono drogę materiału od formularza w przeglądarce do odtwarzacza. React komunikuje się z Django, które sprawdza uprawnienia użytkownika. FastAPI przygotowuje film oraz koordynuje pracę modułów AI/ML. Wyniki wracają do przeglądarki przez Django.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  font=\small\sffamily,
+  box/.style={
+    draw=blue!55!black,
+    fill=blue!5,
+    rounded corners=3pt,
+    align=center,
+    minimum height=1.12cm,
+    text width=5.1cm,
+    inner sep=3pt
+  },
+  store/.style={box,draw=black!55, fill=black!4, text width=3.8cm},
+  model/.style={box,draw=teal!65!black, fill=teal!6, text width=3cm},
+  flow/.style={draw=black!70,semithick, -{Latex[length=2mm]}},
+  both/.style={flow, {Latex[length=2mm]}-{Latex[length=2mm]}},
+  tag/.style={font=\footnotesize\sffamily, align=center, fill=white, inner sep=2pt}]
+\node[box] (ui) at (0,0) {\textbf{React}\\Formularz i odtwarzacz};
+\node[box] (dj) at (0,-2.15) {\textbf{Django}\\Konta, biblioteka i uprawnienia};
+\node[store] (users) at (5.6,-2.15) {\textbf{SQLite (Django)}\\Użytkownicy, filmy i postęp oglądania};
+\node[box] (api) at (0,-4.45) {\textbf{FastAPI}\\Przygotowanie filmu i obsługa zadań};
+\node[store] (data) at (5.6,-4.45) {\textbf{SQLite i dysk}\\Pliki MP4, zadania, transkrypcje i napisy};
+\node[box,text width=3.8cm] (media) at (5.6,0) {\textbf{Źródło materiału}\\Plik MP4 lub link YouTube};
+\draw[flow] (media) -- (ui);
+\draw[both] (ui) -- node[tag]{HTTP, wideo i SSE} (dj);
+\draw[both] (dj) -- node[tag]{HTTPX, wideo i SSE} (api);
+\draw[both] (dj) -- (users);
+\draw[both] (api) -- (data);
+\node[model] (asr) at (-1,-6.5) {\textbf{WhisperX}\\Transkrypcja};
+\node[model] (cefr) at (-1,-8.2) {\textbf{CEFR-BERT}\\Ocena trudności};
+\node[model] (llm) at (-1,-9.9) {\textbf{Moduł LLM}\\Upraszczanie};
+\draw[flow] (api.south) -- ++(0,-0.35) -| node[pos=0,left,tag]{MP3} (asr.north);
+\draw[flow] (asr) -- (cefr);
+\draw[both] (cefr) -- (llm);
+\draw[flow] ([yshift=2mm]llm.east) -- ++(1,0) -| node[pos=0.75,tag]{Wynik\\upraszczania} ([xshift=17mm]api.south);
+\node[store,text width=3.8cm] (provider) at (5.6,-7.75) {\textbf{Dostawca modelu}\\LM Studio, OpenAI lub OpenRouter};
+\draw[both] ([yshift=-2mm]llm.east) -- ++(1,0) -| node[pos=0.75,tag]{Chat\\Completions} (provider.south);
+\end{tikzpicture}
+\caption{Architektura aplikacji i przepływ danych. Dwukierunkowa strzałka między klasyfikatorem a modułem LLM oznacza ponowną ocenę uproszczonego tekstu.}
+\label{fig:architecture}
+\end{figure}
+
+\subsubsection*{Od nagrania do gotowych napisów}
+
+W ramach każdego okna usługa FastAPI przekazuje plik MP3 i kod języka \texttt{en} do modułu WhisperX. Po uzgodnieniu czasów wypowiedzi na granicach okien przekazuje uporządkowaną listę tekstów do klasyfikatora. Każdemu tekstowi odpowiada jedna etykieta CEFR zwrócona w tej samej kolejności. Moduł upraszczający otrzymuje tak przygotowane napisy wraz z poziomem docelowym. Po zakończeniu upraszczania usługa zapisuje obie wersje tekstu i aktualizuje postęp zadania w tej samej transakcji.
+
+\subsubsection*{Przekazywanie wyników do odtwarzacza}
+
+Odtwarzacz otwiera za pośrednictwem Django połączenie \texttt{EventSource}. FastAPI przesyła kolejne partie napisów jako zdarzenia SSE~\cite{FastAPISSE}. Numer partii pełni funkcję identyfikatora zdarzenia. Po przerwaniu połączenia przeglądarka może przekazać w nagłówku \texttt{Last-Event-ID} numer ostatniej odebranej partii. Serwer odczytuje z bazy kolejne wyniki bez powtarzania obliczeń.
+
+Każda partia zawiera pole \texttt{ready\_through}, które określa, do której sekundy filmu zakończono przygotowywanie napisów. Wartość ta jest aktualizowana również wtedy, gdy w danym oknie wystąpiła wyłącznie cisza. Pozwala to odtwarzaczowi odróżnić brak dialogu od sytuacji, w której użytkownik przewinął film do jeszcze nieprzetworzonego fragmentu. W tym drugim przypadku odtwarzacz wyświetla komunikat o trwającym przygotowywaniu napisów.
+
+Dla każdej wypowiedzi odtwarzacz otrzymuje oryginał w polu \texttt{original\_text} oraz wynik upraszczania w polu \texttt{text}. Obie wersje mają wspólne znaczniki czasu. Użytkownik może więc przełączać się między nimi, wyświetlić je jednocześnie lub wyłączyć napisy bez uruchamiania nowego zadania.
+
+\subsubsection*{Ponowne wykorzystanie transkrypcji}
+
+Zmiana poziomu docelowego wymaga innego doboru wypowiedzi do uproszczenia. Przykładowo, napis oceniony jako B1 wymaga uproszczenia dla poziomu A2, ale dla poziomu B1 można pozostawić oryginał. Przy tworzeniu drugiego wariantu aplikacja odczytuje zapisane transkrypcje poszczególnych okien, o ile film i konfiguracja modułu transkrypcji pozostały takie same. Pomija wówczas wyodrębnianie dźwięku i rozpoznawanie mowy. Jeżeli dla tego samego filmu, języka, poziomu i konfiguracji modułów istnieje już zadanie oczekujące, wykonywane lub zakończone powodzeniem, FastAPI zwraca jego identyfikator.
+
+\newpage
+\section{Badania}
+\subsection{Testy interfejsu użytkownika}
+Frontend aplikacji został poddany testom manualnym z wykorzystaniem metody testowania czarnoskrzynkowego. Testy zostały przeprowadzone przez osobę niezwiązaną bezpośrednio z realizacją projektu, co pozwoliło na ocenę aplikacji z perspektywy niezależnego użytkownika.
+
+W ramach testów sprawdzono poprawność działania interfejsu użytkownika, dostępność poszczególnych funkcjonalności oraz reakcje aplikacji na wprowadzane dane. Nie stwierdzono błędów uniemożliwiających korzystanie z przetestowanych funkcjonalności.
+\newpage
+
+
+\subsection{Porównanie modeli Whisper}
+
+Celem przeprowadzonego badania było sprawdzenie, jak wybór wariantu modelu Whisper wpływa na jakość transkrypcji oraz czas potrzebny na przetworzenie nagrania.
+
+Do porównania wybrano sześć wariantów: \texttt{tiny.en}, \texttt{base.en}, \texttt{small.en}, \texttt{medium.en}, \texttt{large-v3} oraz \texttt{turbo}. Pierwsze cztery modele są przeznaczone do rozpoznawania mowy w języku angielskim, natomiast dwa pozostałe są modelami wielojęzycznymi.
+
+
+\subsubsection*{Materiał badawczy}
+
+Każdy z sześciu wariantów przetestowano na tych samych trzech anglojęzycznych nagraniach w formacie MP3. Do każdego nagrania przygotowano transkrypcję wzorcową, która posłużyła do oceny jakości rozpoznawania mowy.
+
+W badaniu wykorzystano następujące nagrania:
+
+\begin{itemize}
+    \item \textbf{Audio 1} -- wypowiedź dotycząca miejsc wartych odwiedzenia w Wielkiej Brytanii, o długości 64,63~s.
+
+    \item \textbf{Audio 2} -- rozmowa z przechodniem przy ruchliwej ulicy, o długości 228,49~s.
+
+    \item \textbf{Audio 3} -- dialog pochodzący z materiału edukacyjnego BBC Learning English, o długości 110,30~s.
+\end{itemize}
+
+Nagrania różniły się długością oraz warunkami akustycznymi, co pozwoliło sprawdzić zachowanie modeli w różnych sytuacjach.
+
+
+\subsubsection*{Sposób przeprowadzenia badania}
+
+Dla każdej pary model--nagranie zmierzono czas wczytania pliku audio oraz czas wykonania transkrypcji. Suma tych wartości stanowi czas łączny przedstawiony na wykresach.
+
+Czas ładowania samego modelu mierzono osobno, podczas tworzenia obiektu klasy \texttt{Transcriber}, dlatego nie został uwzględniony w czasie łącznym.
+
+W celu oceny jakości połączono tekst wszystkich rozpoznanych segmentów w jedną transkrypcję. Następnie zarówno w tekście wzorcowym, jak i w wyniku modelu ujednolicono wielkość liter i zapis apostrofów oraz pominięto znaki interpunkcyjne rozdzielające słowa.
+
+Do porównania tekstów wykorzystano bibliotekę JiWER, która umożliwia obliczenie współczynnika błędów słów (\textit{Word Error Rate}, WER).
+
+Współczynnik WER wyznaczany jest za pomocą wzoru:
+
+\[
+\mathrm{WER} = \frac{S + D + I}{N}
+\]
+
+gdzie:
+\begin{itemize}
+    \item \(S\) -- liczba błędnie rozpoznanych słów (podstawień),
+    \item \(D\) -- liczba pominiętych słów,
+    \item \(I\) -- liczba dodatkowo wstawionych słów,
+    \item \(N\) -- liczba słów w transkrypcji wzorcowej.
+\end{itemize}
+
+Im niższa wartość WER, tym mniej błędów popełnił model podczas transkrypcji.
+
+Na potrzeby wizualizacji wyników zastosowano przekształcenie:
+
+\[
+Q = (1 - \mathrm{WER}) \cdot 100\%
+\]
+
+Dzięki temu wyższa wartość na osi pionowej oznacza lepszą jakość transkrypcji, czyli mniejszą liczbę błędów w stosunku do długości tekstu wzorcowego.
+
+
+\subsubsection*{Wyniki porównania modeli}
+
+Na rysunku~\ref{fig:porownanie-modeli-whisper} przedstawiono wyniki przeprowadzonych testów. Każdy z trzech wykresów odpowiada jednemu nagraniu, natomiast poszczególne punkty reprezentują warianty modelu Whisper.
+
+Na osi poziomej przedstawiono łączny czas przetwarzania nagrania w sekundach, a na osi pionowej wartość wskaźnika \(1-\mathrm{WER}\) wyrażoną w procentach.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{media/porownanie_modeli.png}
+    \caption{Porównanie wariantów Whisper pod względem jakości transkrypcji i łącznego czasu przetwarzania nagrania}
+    \label{fig:porownanie-modeli-whisper}
+\end{figure}
+
+Dla nagrań Audio 1 i Audio 3 wszystkie warianty uzyskały wynik powyżej 95\%. Oznacza to, że w przypadku tych nagrań nawet mniejsze modele zapewniały wysoką jakość rozpoznawania mowy.
+
+Znacznie większe różnice zaobserwowano dla Audio 2, które przedstawiało rozmowę przy ruchliwej ulicy. Wyniki wahały się od około 69\% dla modelu \texttt{tiny.en} do około 83\% dla \texttt{large-v3}.
+
+W przypadku tego nagrania modele \texttt{turbo} i \texttt{large-v3} osiągnęły zbliżoną jakość transkrypcji. Czas przetwarzania wynosił jednak około 230~s dla \texttt{turbo} oraz około 310~s dla \texttt{large-v3}. Model \texttt{turbo} uzyskał więc podobny wynik w krótszym czasie.
+
+
+\subsubsection*{Wnioski}
+
+Przeprowadzone badanie pokazało, że większe modele zazwyczaj osiągają lepszą jakość transkrypcji, jednak wymagają również dłuższego czasu przetwarzania nagrania.
+
+W przypadku prostszych nagrań różnice jakościowe pomiędzy modelami były niewielkie. Znacznie większe znaczenie miał czas wykonania transkrypcji.
+
+Z tego względu do dalszej realizacji projektu wybrano model \texttt{small.en}, który zapewniał korzystny kompromis pomiędzy szybkością działania a jakością rozpoznawania mowy.
+
+Wybór ten był szczególnie istotny ze względu na fakt, że transkrypcja stanowi jedną z kilku warstw przetwarzania danych w aplikacji, dlatego jej czas wykonania ma wpływ na szybkość działania całego systemu.
+
+Należy zaznaczyć, że badanie przeprowadzono na trzech nagraniach, dlatego przedstawione wyniki i wnioski odnoszą się do wykorzystanych próbek testowych.
+
+\newpage
+\subsection{Wydajność i jakość upraszczania napisów}
+
+\subsubsection*{Wyniki lokalnego modelu językowego}
+
+W bazie aplikacji przeanalizowano osiem zakończonych zadań upraszczania napisów do poziomu A2. Wykorzystano lokalny model NVIDIA Nemotron 3 Nano 4B uruchomiony w LM Studio oraz klasyfikator \texttt{Azymut/cefr-bert}. Spośród 929 napisów klasyfikator zakwalifikował 231 do poziomu A1 lub A2. Aplikacja pozostawiła je bez zmian. W tabeli~\ref{tab:local-cefr} uwzględniono wyłącznie pozostałe 698 napisów, które skierowano do uproszczenia.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{lrrr}
+\hline
+Poziom źródłowy & Liczba napisów & Niższy poziom & A2 lub A1 \\
+\hline
+B1 & 359 & 107 & 107 \\
+B2 & 294 & 194 & 11 \\
+C1 & 45 & 36 & 0 \\
+\hline
+Łącznie & 698 & 337 & 118 \\
+\hline
+\end{tabular}
+\caption{Ocena końcowych wersji napisów przez CEFR-BERT. Ostatnia kolumna obejmuje podzbiór napisów zakwalifikowanych do niższego poziomu.}
+\label{tab:local-cefr}
+\end{table}
+
+Klasyfikator przypisał niższy poziom 48{,}3\% przekształconych napisów, a poziom docelowy osiągnęło 16{,}9\%. Różnicę najlepiej widać dla poziomu B2. Spośród 294 napisów aż 183 po uproszczeniu otrzymały ocenę B1. Dla użytkownika na poziomie A2 takie wypowiedzi mogą nadal być zbyt trudne.
+
+Wyniki dotyczą zapisanych zadań, w których mogły powtarzać się te same nagrania. Ten sam klasyfikator wybierał wypowiedzi do uproszczenia i oceniał wynik. Do oceny zachowania sensu i naturalności wypowiedzi potrzebna byłaby dodatkowa ocena czytelników.
+
+\section{Podsumowanie i wnioski}
+
+\begin{itemize}
+\item \textit{Podsumowanie}
+\item \textit{Wnioski}
+\end{itemize}
+
+\newpage
+\section{Spis literatury}
+
+\printbibliography[heading=none] 
+
+\end{document}
