@@ -16,3 +16,14 @@ tests/
 
 /backend/Transcriber/transcription.json
 /backend/Transcriber/transcription2.json
+
+# LaTeX build files
+main.aux
+main.bbl
+main.bbl-SAVE-ERROR
+main.bcf
+main.blg
+main.fdb_latexmk
+main.fls
+main.synctex.gz
+main.toc
