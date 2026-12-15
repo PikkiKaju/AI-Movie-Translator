@@ -91,9 +91,13 @@
 Celem projektu jest zaprojektowanie i implementacja aplikacji umożliwiającej generowanie uproszczonych napisów do filmów wybranych przez użytkownika na platformie YouTube lub przesłanych w formacie MP4. Głównym założeniem jest umożliwienie osobom uczącym się języków obcych oglądania materiałów, których oryginalny język wykracza poza ich aktualny poziom znajomości języka, przy jednoczesnym korzystaniu z napisów dostosowanych do ich umiejętności językowych. Projekt obejmuje zaprojektowanie rozwiązania, dobór odpowiednich komponentów i technologii, implementację poszczególnych modułów aplikacji, a także przeprowadzenie testów.
 
 \subsection{Zespół projektowy}
-Imię i nazwisko :: Rola w projekcie :: Zadania projektowe
+
 \par
 Magdalena Śnietura -- projekt i implementacja frontendu oraz backendu Django aplikacji
+
+\par
+Kamil Nocoń -- moduł machine learning -- fine-tuning modelu BERT do klasyfikacji poziomu trudności językowej CEFR oraz integracja klasyfikatora z aplikacją
+
 
 \newpage
 
@@ -504,7 +508,144 @@ W pierwszym segmencie pole \texttt{start} ma wartość 0{,}031, natomiast pole \
 Podczas tworzenia napisów wartości te pozwalają określić moment pojawienia się oraz zniknięcia tekstu na ekranie, umożliwiając jego synchronizację z odtwarzanym materiałem wideo.
 
 \newpage
-\subsubsection{Moduł klasyfikacji poziomu CEFR}
+\subsubsection{Moduł klasyfikatora poziomu CEFR}
+
+\subsubsection*{Cel i rola modułu w aplikacji}
+
+Jednym z kluczowych założeń projektu jest to, aby użytkownik otrzymywał napisy dostosowane do wybranego poziomu języka angielskiego, ale jednocześnie nie tracił oryginalnego brzmienia prostszych wypowiedzi. Do realizacji tego zadania przygotowaliśmy osobny klasyfikator, który ocenia trudność krótkiego fragmentu tekstu w sześciostopniowej skali CEFR: od A1 do C2. W przypadku tej klasyfikacji, jako poziom CEFR rozumiemy przybliżoną trudność tekstu w języku angielskim.
+
+Klasyfikator jest wykorzystywany pomiędzy transkrypcją nagrania, a modułem upraszczania napisów. WhisperX zwraca fragmenty rozpoznanej mowy wraz ze znacznikami czasu. Do modelu CEFR-BERT przekazujemy sam tekst każdego fragmentu, natomiast czasy rozpoczęcia i zakończenia pozostają w danych obsługiwanych przez aplikację. Model przypisuje wypowiedzi jedną z etykiet A1--C2.
+
+Następnie aplikacja porównuje przewidziany poziom z poziomem wybranym przez użytkownika. Jeśli wypowiedź nie jest trudniejsza od poziomu docelowego, pozostawiamy jej oryginalny tekst. W przeciwnym razie kierujemy ją do modelu językowego (LLM), który przygotowuje prostszą wersję. Po tłumaczeniu tekst jest ponownie oceniany przez CEFR-BERT. Jeżeli nadal przekracza poziom docelowy, aplikacja może wykonać jeszcze jedną próbę uproszczenia. Schemat tego procesu przedstawiono na rysunku~\ref{fig:cefr-workflow}.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{media/cefr_workflow.png}
+    \caption{Rola klasyfikatora CEFR-BERT w procesie aplikacji}
+    \label{fig:cefr-workflow}
+\end{figure}
+
+Takie podejście pozwala ograniczyć liczbę wypowiedzi przekazywanych do LLM-a oraz zachować bez zmian te fragmenty, które już odpowiadają potrzebom użytkownika. Zastosowanie klasyfikatora CEFR-BERT pozwala ograniczyć zużycie tokenów i koszty korzystania z LLM-a, ponieważ model językowy nie musi samodzielnie oceniać trudności wypowiedzi, a do uproszczenia przekazywane są wyłącznie fragmenty przekraczające poziom wybrany przez użytkownika, zamiast całej transkrypcji filmu.
+
+\subsubsection*{Implementacja i połączenie modelu z aplikacją}
+
+Klasyfikator zintegrowaliśmy z aplikacją jako osobny moduł w Pythonie, w pliku \texttt{classifier.py}. Głównym elementem pliku jest klasa \texttt{CEFRClassifier}, która udostępnia dwie metody: \texttt{classify()} do klasyfikacji pojedynczej wypowiedzi oraz \texttt{classify\_batch()} do listy tekstów. Druga metoda przetwarza dane partiami, domyślnie po 16 fragmentów, i zwraca wyniki w kolejności odpowiadającej wejściu. Każdy wynik zawiera etykietę \texttt{level} oraz wartość \texttt{confidence}. Wartość \texttt{confidence} jest obliczana za pomocą funkcji softmax i określa stopień pewności modelu co do przewidywanego poziomu CEFR.
+
+Podczas uruchamiania klasyfikatora biblioteka Hugging Face Transformers wczytuje wytrenowany model BERT oraz tokenizer, który przygotowuje tekst do analizy. Model automatycznie korzysta z karty graficznej (GPU), jeśli jest ona dostępna i obsługiwana przez CUDA. W przeciwnym razie obliczenia wykonuje procesor (CPU).
+
+Po załadowaniu model przechodzi w tryb przewidywania (tryb \texttt{eval()}), a predykcje są wykonywane z użyciem \texttt{torch.inference\_mode()}, bez obliczania gradientów i dalszego uczenia. Przekazywane teksty są dzielone na tokeny i przetwarzane w partiach. Maksymalna długość pojedynczego tekstu wynosi 128 tokenów, zgodnie z ustawieniami zastosowanymi podczas treningu.
+
+Przykładowe fragmenty implementacji klasy \texttt{CEFRClassifier} przedstawiono na rysunku~\ref{fig:cefr-classifier-code}.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{media/cefr_classifier.png}
+    \caption{Fragment implementacji klasy \texttt{CEFRClassifier}}
+    \label{fig:cefr-classifier-code}
+\end{figure}
+
+Konfiguracja opiera się na zmiennych środowiskowych. Zmienna \texttt{CEFR\_MODEL\_ID} wskazuje repozytorium modelu na Hugging Face lub lokalny katalog z wagami wytrenowanego modelu, natomiast \texttt{HF\_TOKEN} to token, który umożliwia dostęp do repozytorium prywatnego. Model został zapisany wraz z tokenizerem i konfiguracją, dzięki czemu aplikacja może go uruchamiać bez ponownego trenowania.
+
+Aby połączyć synchroniczny klasyfikator z  przetwarzaniem napisów w FastAPI, przygotowano adapter \texttt{CEFRBertClassifier} w pliku \texttt{cefr\_adapter.py}. Adapter ładuje właściwy model przy pierwszym użyciu, wykorzystuje go ponownie przy kolejnych wywołaniach, wykonuje klasyfikację w puli wątków i zamienia tekstowe etykiety na typ \texttt{CEFRLevel} używany przez pozostałe komponenty. Sprawdza również, czy otrzymano dokładnie jeden wynik dla każdej wypowiedzi.
+
+Za decyzję o przekazaniu tekstu do LLM odpowiada moduł \texttt{SubtitleSimplifier}. Klasyfikator nie tłumaczy ani nie upraszcza zdań samodzielnie -- jego zadaniem jest wskazanie trudności tekstu i ponowna ocena wyniku uproszczenia.
+
+
+\subsubsection*{Wybór modelu i przygotowanie danych}
+
+Do oceny trudności zdań wybraliśmy model bazowy \texttt{google-bert}, oparty na architekturze BERT (\textit{Bidirectional Encoder Representations from Transformers}). Jest to wcześniej wytrenowany model językowy, który uwzględnia kontekst wyrazów po obu stronach analizowanego fragmentu \cite{BERTPaper}. Wersja \texttt{base-cased} zachowuje rozróżnienie wielkich i małych liter. Model składa się z 12 warstw transformera, które kolejno analizują tekst, oraz 12 głowic mechanizmu uwagi, pozwalających uwzględniać zależności między słowami. Każdy token jest reprezentowany za pomocą wektora zawierającego 768 wartości.
+
+Zamiast trenować sieć od początku, zastosowaliśmy \textit{fine-tuning}, czyli dalsze uczenie gotowego BERT-a na naszym zadaniu. Do modelu dołączono warstwę klasyfikacyjną z sześcioma wyjściami odpowiadającymi poziomom CEFR. Podczas uczenia aktualizowaliśmy zarówno tę warstwę, jak i parametry pozostałych części modelu. Cała sieć miała około 110\,000\,000 parametrów.
+
+Dane treningowe pochodziły z anglojęzycznego zbioru CEFR-SP, udostępnionego przez UniversalCEFR na Hugging Face. Wybraliśmy go dlatego, że zawiera etykiety trudności pojedynczych zdań, a nie wyłącznie całych tekstów. Oryginalny korpus danych został opisany w pracy Arase i współautorów \cite{CEFRSPPaper}; wykorzystana w projekcie wersja angielska jest dostępna jako \texttt{UniversalCEFR/cefr\_sp\_en} \cite{CEFRSPDataset}.
+
+Pobrany podzbiór zawierał 10\,004 rekordy. Po normalizacji białych znaków oraz usunięciu jednego powtórzonego przykładu pozostały 10\,003 zdania. Zamieniliśmy etykiety A1--C2 na liczby od 0 do 5, a następnie wykonaliśmy warstwowy podział danych z ziarnem losowym: 8002 przykładów do treningu, 1000 do walidacji i 1001 do testu. Walidacja służyła do porównywania konfiguracji oraz wyboru wersji modelu (checkpointu), natomiast test do niezależnego sprawdzenia gotowego rozwiązania.
+
+W zbiorze zauważalna była nierównowaga między klasami. Najwięcej przykładów należało do B1 i B2, a skrajnie mniej do A1 i C2. Rozkład zbioru treningowego przedstawiono w tabeli~\ref{tab:cefr-classes}.
+
+\begin{table}[H]
+    \centering
+    \caption{Liczba przykładów poszczególnych poziomów w zbiorze treningowym}
+    \label{tab:cefr-classes}
+    \begin{tabular}{lrr}
+        \hline
+        Poziom CEFR & Liczba zdań & Udział w treningu \\
+        \hline
+        A1 & 99 & 1{,}24\% \\
+        A2 & 1017 & 12{,}71\% \\
+        B1 & 2643 & 33{,}03\% \\
+        B2 & 2664 & 33{,}29\% \\
+        C1 & 1395 & 17{,}43\% \\
+        C2 & 184 & 2{,}30\% \\
+        \hline
+        Razem & 8002 & 100\% \\
+        \hline
+    \end{tabular}
+\end{table}
+
+
+\subsubsection*{Trenowanie i drugi eksperyment}
+
+Trening wykonaliśmy w Google Colab z wykorzystaniem karty NVIDIA T4. Do przygotowania danych służyły biblioteki Pandas, scikit-learn oraz Hugging Face Datasets, natomiast do uczenia modelu użyliśmy PyTorch i interfejsu \texttt{Trainer} z biblioteki Transformers \cite{TransformersDocs}. Tokenizację przeprowadzono tokenizerem odpowiadającym wybranemu BERT-owi, z ograniczeniem wejścia do 128 tokenów i dopełnianiem sekwencji do długości najdłuższego przykładu w danej partii.
+
+W obu eksperymentach pozostawiliśmy te same podstawowe ustawienia treningu: trzy epoki, \textit{learning rate} równy \(2\cdot10^{-5}\), rozmiar partii treningowej 16, rozmiar partii walidacyjnej 32, \textit{weight decay} 0{,}01 i obliczenia z mieszaną precyzją FP16. Po każdej epoce obliczano metryki walidacyjne, a do zapisu finalnego modelu wybierano checkpoint z najlepszym \textit{Macro-F1}.
+
+W pierwszej wersji, nazwanej CEFR-BERT v1, wykorzystaliśmy standardową funkcję straty \textit{CrossEntropyLoss}. Po analizie wyników zdecydowaliśmy się sprawdzić, czy nierównomierny rozkład klas wpływa na jakość rozpoznawania skrajnych poziomów. Dlatego w drugim eksperymencie (CEFR-BERT v2) zastosowaliśmy ważoną funkcję \textit{CrossEntropyLoss}, w której błędy dotyczące rzadziej występujących klas mają większy wpływ na aktualizację wag modelu.
+
+Wagi obliczyliśmy na podstawie liczebności klas w zbiorze treningowym. Zamiast pełnej odwrotności udziału klasy zastosowaliśmy jej pierwiastek, aby ograniczyć zbyt silne premiowanie A1 i C2:
+
+\[
+    w_c = \sqrt{\frac{N}{K\cdot n_c}},
+\]
+
+gdzie \(N\) oznacza liczbę przykładów treningowych, \(K=6\) liczbę klas, a \(n_c\) liczbę przykładów klasy \(c\). W praktyce waga A1 wyniosła około 3{,}67, a C2 około 2{,}69. Pozostałe parametry treningu pozostawiliśmy bez zmian, aby ocenić wpływ tej jednej kluczowej modyfikacji.
+
+
+\subsubsection*{Wyniki porównania modeli}
+
+Do oceny wykorzystaliśmy \textit{accuracy}, \textit{Macro-F1} i \textit{Weighted-F1}. Pierwsza metryka informuje, jaki odsetek wypowiedzi został przypisany do prawidłowej klasy. Macro-F1 to miara jakości klasyfikacji, która uwzględnia zarówno poprawność przypisywania zdań do danej klasy, jak i zdolność modelu do rozpoznawania wszystkich przykładów tej klasy. Oblicza się ją jako średnią wyników F1 dla sześciu poziomów CEFR, traktując każdy poziom jednakowo, niezależnie od liczby przykładów. Weighted-F1 działa na podobnej zasadzie, ale przy obliczaniu średniej nadaje większą wagę klasom zawierającym więcej przykładów.
+
+W tabeli~\ref{tab:cefr-comparison} zestawiono wyniki walidacyjne zapisane w notebookach treningowych obu wersji. Są to wyniki konkretnego uruchomienia obydwu wersji modelu na tym samym wydzielonym zbiorze walidacyjnym.
+
+\begin{table}[H]
+    \centering
+    \caption{Porównanie wyników CEFR-BERT na zbiorze walidacyjnym}
+    \label{tab:cefr-comparison}
+    \begin{tabular}{lrr}
+        \hline
+        Metryka & CEFR-BERT v1 & CEFR-BERT v2 \\
+        \hline
+        Accuracy & 67{,}00\% & 67{,}00\% \\
+        Macro-F1 & 55{,}39\% & 66{,}05\% \\
+        Weighted-F1 & 66{,}56\% & 66{,}96\% \\
+        \hline
+    \end{tabular}
+\end{table}
+
+W drugim eksperymencie Macro-F1 wzrosło o około 10{,}66 punktu procentowego, podczas gdy accuracy pozostało na tym samym poziomie. Oznacza to, że poprawił się średni wynik liczony jednakowo dla wszystkich klas, pomimo że łączna liczba prawidłowych odpowiedzi nie wzrosła. Dla klasy A1 model w drugiej wersji osiągnął F1 równe 0{,}645, a dla C2 wartość 0{,}667. 
+
+Dokładniejszy obraz błędów daje analiza macierzy pomyłek modelu CEFR-BERT przedstawionej na rysunku~\ref{fig:cefr-confusion}. Na przekątnej widoczne są poprawne klasyfikacje, natomiast poza nią przypadki, w których poziom przewidziany różnił się od rzeczywistej etykiety.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.82\textwidth]{media/cefr_confusion.png}
+    \caption{Macierz pomyłek CEFR-BERT na zbiorze walidacyjnym}
+    \label{fig:cefr-confusion}
+\end{figure}
+
+Z 1000 zdań walidacyjnych 670 zostało sklasyfikowanych dokładnie poprawnie. W przypadku 324 zdań model pomylił się o jeden poziom CEFR, a w sześciu przypadkach o dwa poziomy i nie wystąpiły większe odchylenia. Łącznie 99{,}4\% przewidywań mieściło się więc w przedziale jednego poziomu od etykiety wzorcowej.
+
+W ocenie takich wyników warto uwzględnić charakter zadania. Trudność krótkiej wypowiedzi zależy od słownictwa, gramatyki i kontekstu, a granice pomiędzy sąsiednimi poziomami nie zawsze są jednoznaczne. Nie istnieje jednoznaczna klasyfikacja poziomów CEFR dla zdań w języku angielskim, dlatego celem jest predykcja najbardziej prawdopodobnego poziomu.
+
+
+\subsubsection*{Wnioski i możliwe dalsze prace}
+
+Ostatecznie w projekcie wykorzystaliśmy drugą wersję modelu CEFR-BERT, ponieważ w porównaniu z pierwszym eksperymentem uzyskaliśmy lepszy wynik Macro-F1 bez pogorszenia accuracy na walidacji. Model pełni rolę niezależnego komponentu, który można uruchamiać lokalnie po pobraniu wag z Hugging Face i wywoływać zarówno dla pojedynczych zdań, jak i całych partii wypowiedzi. Jego zastosowanie pozwala kierować do LLM tylko fragmenty przekraczające poziom docelowy i sprawdzać rezultat ich uproszczenia.
+
+Rozważaliśmy także rozszerzenie zbioru treningowego o dodatkowe zdania A1 i C2. Jednak nie zrealizowaliśmy tego w ramach obecnej wersji projektu, ponieważ drugi eksperyment przyniósł zauważalną poprawę, a głównym problemem był brak akceptowalnego datasetu o który można by rozszerzyć korpus danych. Mała liczba przykładów tych klas w CEFR-SP jest faktem i prawdopodobnie może to wynikać z tego, że poziomy A1 i C2 rzadziej występują w wypowiedziach.
+
+Najważniejszym ograniczeniem pozostaje różnica pomiędzy zdaniami ze zbioru CEFR-SP a wypowiedziami pochodzącymi z automatycznej transkrypcji. Dialogi filmowe bywają urwane, zawierają język potoczny lub błędy rozpoznawania mowy. Dalsza rozbudowa powinna więc obejmować sprawdzenie modelu na ręcznie ocenionych fragmentach filmów, a dopiero później ewentualne dołożenie nowych, zweryfikowanych danych treningowych. Dzięki oddzieleniu klasyfikatora od reszty aplikacji wymiana modelu na nowszą wersję nie będzie wymagała przebudowy procesu generowania napisów.
+
 
 
 \subsubsection{Moduł upraszczania napisów z użyciem LLM}
