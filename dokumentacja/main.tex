@@ -891,10 +891,13 @@ Wyniki dotyczą zapisanych zadań, w których mogły powtarzać się te same nag
 
 \section{Podsumowanie i wnioski}
 
-\begin{itemize}
-\item \textit{Podsumowanie}
-\item \textit{Wnioski}
-\end{itemize}
+W ramach projektu opracowaliśmy aplikację, której zadaniem jest generowanie angielskich napisów dostosowanych do poziomu językowego użytkownika. Aplikacja umożliwia przetwarzanie filmów z platformy YouTube oraz plików MP4, zarządzanie biblioteką materiałów i odtwarzanie filmów z oryginalnymi lub uproszczonymi napisami. Do implementacji wykorzystaliśmy React, Django oraz FastAPI.
+
+Proces generowania napisów opiera się na współpracy trzech modułów AI/ML. WhisperX odpowiada za rozpoznawanie mowy i synchronizację tekstu z nagraniem, klasyfikator CEFR-BERT ocenia trudność wypowiedzi w skali A1--C2, natomiast model językowy LLM upraszcza fragmenty przekraczające poziom wybrany przez użytkownika. Dzięki temu prostsze wypowiedzi pozostają bez zmian, a wygenerowane napisy mogą być udostępniane jeszcze przed zakończeniem przetwarzania całego filmu.
+
+Przeprowadzone badania pozwoliły ocenić poszczególne elementy rozwiązania. Na podstawie porównania wariantów Whisper wybraliśmy model \texttt{small.en}, zapewniający korzystny kompromis między szybkością a jakością transkrypcji. W przypadku klasyfikatora CEFR-BERT zastosowanie ważonej funkcji straty poprawiło wynik Macro-F1 z 55{,}39\% do 66{,}05\%, przy zachowaniu dokładności klasyfikacji na poziomie 67\%. Testy upraszczania napisów wykazały natomiast, że model LLM nie zawsze osiąga wymagany poziom trudności.
+
+Opracowana aplikacja realizuje podstawowe założenia projektu i łączy rozpoznawanie mowy, klasyfikację tekstu oraz jego upraszczanie w jeden proces. Najważniejszym kierunkiem dalszego rozwoju pozostaje poprawa skuteczności upraszczania oraz dokładniejsza ocena klasyfikatora na rzeczywistych dialogach filmowych. Warto również rozszerzyć testy o ocenę naturalności napisów i zachowania znaczenia oryginalnych wypowiedzi.
 
 \newpage
 \section{Spis literatury}

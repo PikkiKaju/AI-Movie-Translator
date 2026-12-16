@@ -1,4 +1,4 @@
-This is pdfTeX, Version 3.141592653-2.6-1.40.28 (MiKTeX 25.12) (preloaded format=pdflatex 2026.12.15)  15 DEC 2026 17:37
+This is pdfTeX, Version 3.141592653-2.6-1.40.28 (MiKTeX 25.12) (preloaded format=pdflatex 2026.12.15)  16 DEC 2026 00:58
 entering extended mode
  restricted \write18 enabled.
  file:line:error style messages enabled.
@@ -714,220 +714,220 @@ LaTeX Font Info:    External font `lmex10' loaded for size
 \openout5 = `main.toc'.
 
  [1]
-Overfull \hbox (8.67938pt too wide) in paragraph at lines 96--97
-\T1/lmr/m/n/12 Magdalena ‘nie-tura -- pro-jekt i im-ple-men-ta-cja fron-tendu oraz bac-kendu Django
- []
-
-[2]
-LaTeX Font Info:    Trying to load font information for TS1+lmr on input line 106.
+LaTeX Font Info:    Trying to load font information for TS1+lmr on input line 95.
  (C:\Users\kamil\AppData\Local\Programs\MiKTeX\tex/latex/lm\ts1lmr.fd
 File: ts1lmr.fd 2015/05/01 v1.6.1 Font defs for Latin Modern
-)
-Overfull \hbox (2.77223pt too wide) in paragraph at lines 116--117
+) [2{C:/Users/kamil/AppData/Local/Programs/MiKTeX/fonts/enc/dvips/lm/lm-ts1.enc}]
+Overfull \hbox (2.77223pt too wide) in paragraph at lines 115--116
 []\T1/lmr/m/n/12 Aplikacja po-winna umo»-li-wia¢ za-pi-sy-wa-nie i przy-wra-ca-nie po-st¦pu ogl¡-
  []
 
-[3{C:/Users/kamil/AppData/Local/Programs/MiKTeX/fonts/enc/dvips/lm/lm-ts1.enc}]
+[3]
 <media/register.png, id=22, 1912.14375pt x 979.40906pt>
 File: media/register.png Graphic file (type png)
 <use media/register.png>
-Package pdftex.def Info: media/register.png  used on input line 141.
+Package pdftex.def Info: media/register.png  used on input line 140.
 (pdftex.def)             Requested size: 390.0pt x 199.74898pt.
  [4]
 <media/log_in.png, id=27, 1926.44719pt x 980.91469pt>
 File: media/log_in.png Graphic file (type png)
 <use media/log_in.png>
-Package pdftex.def Info: media/log_in.png  used on input line 150.
+Package pdftex.def Info: media/log_in.png  used on input line 149.
 (pdftex.def)             Requested size: 390.0pt x 198.57426pt.
 <media/forgot_password.png, id=28, 1100.39679pt x 558.37178pt>
 File: media/forgot_password.png Graphic file (type png)
 <use media/forgot_password.png>
-Package pdftex.def Info: media/forgot_password.png  used on input line 159.
+Package pdftex.def Info: media/forgot_password.png  used on input line 158.
 (pdftex.def)             Requested size: 390.0pt x 197.89534pt.
  [5 <./media/register.png> <./media/log_in.png>]
 <media/home_page.png, id=34, 1926.44719pt x 980.91469pt>
 File: media/home_page.png Graphic file (type png)
 <use media/home_page.png>
-Package pdftex.def Info: media/home_page.png  used on input line 168.
+Package pdftex.def Info: media/home_page.png  used on input line 167.
 (pdftex.def)             Requested size: 390.0pt x 198.57426pt.
  [6 <./media/forgot_password.png> <./media/home_page.png>]
 <media/sidebar.png, id=41, 1100.39679pt x 554.07pt>
 File: media/sidebar.png Graphic file (type png)
 <use media/sidebar.png>
-Package pdftex.def Info: media/sidebar.png  used on input line 179.
+Package pdftex.def Info: media/sidebar.png  used on input line 178.
 (pdftex.def)             Requested size: 390.0pt x 196.37073pt.
 <media/player.png, id=42, 1100.39679pt x 558.37178pt>
 File: media/player.png Graphic file (type png)
 <use media/player.png>
-Package pdftex.def Info: media/player.png  used on input line 188.
+Package pdftex.def Info: media/player.png  used on input line 187.
 (pdftex.def)             Requested size: 390.0pt x 197.89534pt.
  [7 <./media/sidebar.png>]
 <media/player_options.png, id=47, 1099.53642pt x 554.50018pt>
 File: media/player_options.png Graphic file (type png)
 <use media/player_options.png>
-Package pdftex.def Info: media/player_options.png  used on input line 194.
+Package pdftex.def Info: media/player_options.png  used on input line 193.
 (pdftex.def)             Requested size: 390.0pt x 196.67549pt.
 <media/full_screen.png, id=48, 1100.39679pt x 684.84428pt>
 File: media/full_screen.png Graphic file (type png)
 <use media/full_screen.png>
-Package pdftex.def Info: media/full_screen.png  used on input line 200.
+Package pdftex.def Info: media/full_screen.png  used on input line 199.
 (pdftex.def)             Requested size: 370.49881pt x 230.5868pt.
  [8 <./media/player.png> <./media/player_options.png>]
 <media/my_account.png, id=54, 1100.39679pt x 559.23215pt>
 File: media/my_account.png Graphic file (type png)
 <use media/my_account.png>
-Package pdftex.def Info: media/my_account.png  used on input line 209.
+Package pdftex.def Info: media/my_account.png  used on input line 208.
 (pdftex.def)             Requested size: 370.49881pt x 188.29324pt.
  [9 <./media/full_screen.png> <./media/my_account.png>] (C:\Users\kamil\AppData\Local\Programs\MiKTeX\tex/latex/listings\lstlang1.sty
 File: lstlang1.sty 2025/11/14 1.11b listings language file
 )
-LaTeX Font Info:    Trying to load font information for T1+lmtt on input line 247.
+LaTeX Font Info:    Trying to load font information for T1+lmtt on input line 246.
  (C:\Users\kamil\AppData\Local\Programs\MiKTeX\tex/latex/lm\t1lmtt.fd
 File: t1lmtt.fd 2015/05/01 v1.6.1 Font defs for Latin Modern
 )
 LaTeX Font Info:    Font shape `T1/lmtt/bx/n' in size <10.95> not available
-(Font)              Font shape `T1/lmtt/b/n' tried instead on input line 248.
+(Font)              Font shape `T1/lmtt/b/n' tried instead on input line 247.
  [10] [11] [12] [13]
 LaTeX Font Info:    External font `lmex10' loaded for size
-(Font)              <10.95> on input line 340.
+(Font)              <10.95> on input line 339.
 
-Overfull \hbox (4.24081pt too wide) in paragraph at lines 361--362
+Overfull \hbox (4.24081pt too wide) in paragraph at lines 360--361
 \T1/lmr/m/n/12 Aby udo-st¦p-ni¢ pierw-sze na-pisy przed za-ko«-cze-niem trans-kryp-cji ca-ªego filmu,
  []
 
 [14] [15] [16]
-Overfull \hbox (15.29546pt too wide) in paragraph at lines 431--432
+Overfull \hbox (15.29546pt too wide) in paragraph at lines 430--431
 []\T1/lmr/m/n/12 Istotnym ele-men-tem tego me-cha-ni-zmu jest ob-sªuga na-gªówka HTTP `Range`,
  []
 
 [17] [18]
-Overfull \hbox (7.47041pt too wide) in paragraph at lines 440--441
+Overfull \hbox (7.47041pt too wide) in paragraph at lines 439--440
 \T1/lmr/m/n/12 Moduª trans-kryp-cji od-po-wiada za prze-ksztaª-ce-nie an-glo-j¦-zycz-nej ±cie»ki d¹wi¦-
  []
 
 
-Overfull \hbox (5.38264pt too wide) in paragraph at lines 442--443
+Overfull \hbox (5.38264pt too wide) in paragraph at lines 441--442
 \T1/lmr/m/n/12 roz-po-zna-wa-nia mowy wy-ko-rzy-stano ro-dzin¦ mo-deli Whi-sper opra-co-wan¡ przez
  []
 
 <media/transcriber.png, id=94, 546.843pt x 261.97874pt>
 File: media/transcriber.png Graphic file (type png)
 <use media/transcriber.png>
-Package pdftex.def Info: media/transcriber.png  used on input line 457.
+Package pdftex.def Info: media/transcriber.png  used on input line 456.
 (pdftex.def)             Requested size: 370.49881pt x 177.50359pt.
 [19]
 <media/load_transcribe.png, id=98, 368.577pt x 287.27325pt>
 File: media/load_transcribe.png Graphic file (type png)
 <use media/load_transcribe.png>
-Package pdftex.def Info: media/load_transcribe.png  used on input line 477.
+Package pdftex.def Info: media/load_transcribe.png  used on input line 476.
 (pdftex.def)             Requested size: 296.39786pt x 231.02435pt.
  [20 <./media/transcriber.png>]
 <media/output.png, id=103, 683.55376pt x 277.63725pt>
 File: media/output.png Graphic file (type png)
 <use media/output.png>
-Package pdftex.def Info: media/output.png  used on input line 501.
+Package pdftex.def Info: media/output.png  used on input line 500.
 (pdftex.def)             Requested size: 370.49881pt x 150.48532pt.
  [21 <./media/load_transcribe.png>] [22 <./media/output.png>]
 <media/cefr_workflow.png, id=112, 2167.09625pt x 730.73pt>
 File: media/cefr_workflow.png Graphic file (type png)
 <use media/cefr_workflow.png>
-Package pdftex.def Info: media/cefr_workflow.png  used on input line 523.
+Package pdftex.def Info: media/cefr_workflow.png  used on input line 522.
 (pdftex.def)             Requested size: 390.0pt x 131.50342pt.
  [23 <./media/cefr_workflow.png (PNG copy)>]
-Overfull \hbox (1.07632pt too wide) in paragraph at lines 532--533
+Overfull \hbox (1.07632pt too wide) in paragraph at lines 531--532
 \T1/lmr/m/n/12 pliku \T1/lmtt/m/n/12 classifier.py\T1/lmr/m/n/12 . Gªów-nym ele-men-tem pliku jest klasa \T1/lmtt/m/n/12 CEFRClassifier\T1/lmr/m/n/12 ,
  []
 
 <media/cefr_classifier.png, id=116, 1052.43187pt x 445.665pt>
 File: media/cefr_classifier.png Graphic file (type png)
 <use media/cefr_classifier.png>
-Package pdftex.def Info: media/cefr_classifier.png  used on input line 542.
+Package pdftex.def Info: media/cefr_classifier.png  used on input line 541.
 (pdftex.def)             Requested size: 390.0pt x 165.15187pt.
 
-Overfull \hbox (31.36403pt too wide) in paragraph at lines 547--548
+Overfull \hbox (31.36403pt too wide) in paragraph at lines 546--547
 []\T1/lmr/m/n/12 Konfiguracja opiera si¦ na zmien-nych ±ro-do-wi-sko-wych. Zmienna \T1/lmtt/m/n/12 CEFR_MODEL_ID
  []
 
 [24 <./media/cefr_classifier.png>]
-Overfull \hbox (10.53658pt too wide) in paragraph at lines 549--550
+Overfull \hbox (10.53658pt too wide) in paragraph at lines 548--549
 \T1/lmr/m/n/12 stAPI, przy-go-to-wano ad-ap-ter \T1/lmtt/m/n/12 CEFRBertClassifier \T1/lmr/m/n/12 w pliku \T1/lmtt/m/n/12 cefr_adapter.py\T1/lmr/m/n/12 .
  []
 
 
-Overfull \hbox (40.44666pt too wide) in paragraph at lines 551--552
+Overfull \hbox (40.44666pt too wide) in paragraph at lines 550--551
 []\T1/lmr/m/n/12 Za de-cy-zj¦ o prze-ka-za-niu tek-stu do LLM od-po-wiada mo-duª \T1/lmtt/m/n/12 SubtitleSimplifier\T1/lmr/m/n/12 .
  []
 
 [25] [26{C:/Users/kamil/AppData/Local/Programs/MiKTeX/fonts/enc/dvips/lm/lm-rm.enc}{C:/Users/kamil/AppData/Local/Programs/MiKTeX/fonts/enc/dvips/lm/lm-mathsy.enc}]
-Overfull \hbox (5.73845pt too wide) in paragraph at lines 627--628
+Overfull \hbox (5.73845pt too wide) in paragraph at lines 626--627
 []\T1/lmr/m/n/12 Dokªadniejszy ob-raz bª¦-dów daje ana-liza ma-cie-rzy po-my-ªek mo-delu CEFR-
  []
 
 <media/cefr_confusion.png, id=132, 578.16pt x 455.301pt>
 File: media/cefr_confusion.png Graphic file (type png)
 <use media/cefr_confusion.png>
-Package pdftex.def Info: media/cefr_confusion.png  used on input line 631.
+Package pdftex.def Info: media/cefr_confusion.png  used on input line 630.
 (pdftex.def)             Requested size: 319.80286pt x 251.84052pt.
 [27{C:/Users/kamil/AppData/Local/Programs/MiKTeX/fonts/enc/dvips/lm/lm-mathit.enc}{C:/Users/kamil/AppData/Local/Programs/MiKTeX/fonts/enc/dvips/lm/lm-mathex.enc}] [28 <./media/cefr_confusion.png>] [29] [30] [31]
-LaTeX Font Info:    Trying to load font information for T1+lmss on input line 723.
+LaTeX Font Info:    Trying to load font information for T1+lmss on input line 722.
  (C:\Users\kamil\AppData\Local\Programs\MiKTeX\tex/latex/lm\t1lmss.fd
 File: t1lmss.fd 2015/05/01 v1.6.1 Font defs for Latin Modern
 )
-Underfull \hbox (badness 1033) in paragraph at lines 744--744
+Underfull \hbox (badness 1033) in paragraph at lines 743--743
 []\T1/lmr/m/n/12 Rysunek 7: Ar-chi-tek-tura apli-ka-cji i prze-pªyw da-nych. Dwu-kie-run-kowa
  []
 
 [32]
-Overfull \hbox (20.17816pt too wide) in paragraph at lines 758--759
+Overfull \hbox (20.17816pt too wide) in paragraph at lines 757--758
 []\T1/lmr/m/n/12 Dla ka»-dej wy-po-wie-dzi od-twa-rzacz otrzy-muje ory-gi-naª w polu \T1/lmtt/m/n/12 original_text
  []
 
 [33] [34]
-Overfull \hbox (11.752pt too wide) in paragraph at lines 801--802
+Overfull \hbox (11.752pt too wide) in paragraph at lines 800--801
 []\T1/lmr/m/n/12 Czas ªa-do-wa-nia sa-mego mo-delu mie-rzono osobno, pod-czas two-rze-nia obiektu
  []
 
 [35]
-Overfull \hbox (1.20023pt too wide) in paragraph at lines 834--835
+Overfull \hbox (1.20023pt too wide) in paragraph at lines 833--834
 \T1/lmr/m/n/12 Na ry-sunku 8[] przed-sta-wiono wy-niki prze-pro-wa-dzo-nych te-stów. Ka»dy z trzech
  []
 
 <media/porownanie_modeli.png, id=167, 867.24pt x 325.215pt>
 File: media/porownanie_modeli.png Graphic file (type png)
 <use media/porownanie_modeli.png>
-Package pdftex.def Info: media/porownanie_modeli.png  used on input line 840.
+Package pdftex.def Info: media/porownanie_modeli.png  used on input line 839.
 (pdftex.def)             Requested size: 390.0pt x 146.2511pt.
 [36 <./media/porownanie_modeli.png>] [37] [38]
-Overfull \hbox (2.3289pt too wide) in paragraph at lines 903--903
+Overfull \hbox (24.20985pt too wide) in paragraph at lines 898--899
+\T1/lmr/m/n/12 za-nia. Na pod-sta-wie po-rów-na-nia wa-rian-tów Whi-sper wy-bra-li-±my mo-del \T1/lmtt/m/n/12 small.en\T1/lmr/m/n/12 ,
+ []
+
+[39]
+Overfull \hbox (2.3289pt too wide) in paragraph at lines 905--905
 \T1/lmr/m/it/12 mers for Lan-gu-age Un-der-stan-ding\T1/lmr/m/n/12 . 2019. \T1/lmr/m/sc/12 url\T1/lmr/m/n/12 : $\T1/lmtt/m/n/12 https : / / aclanthology .
  []
 
 
-Overfull \hbox (15.63417pt too wide) in paragraph at lines 903--903
+Overfull \hbox (15.63417pt too wide) in paragraph at lines 905--905
 []\T1/lmr/m/n/12 Django So-ftware Fo-un-da-tion. \T1/lmr/m/it/12 Django Do-cu-men-ta-tion\T1/lmr/m/n/12 . [do-st¦p: 13.12.2026].
  []
 
 
-Overfull \hbox (12.7364pt too wide) in paragraph at lines 903--903
+Overfull \hbox (12.7364pt too wide) in paragraph at lines 905--905
 []\T1/lmr/m/n/12 Hugging Face. \T1/lmr/m/it/12 Trans-for-mers -- Tra-iner Do-cu-men-ta-tion\T1/lmr/m/n/12 . 2026. \T1/lmr/m/sc/12 url\T1/lmr/m/n/12 : $\T1/lmtt/m/n/12 https :
  []
 
 
-Overfull \hbox (2.442pt too wide) in paragraph at lines 903--903
+Overfull \hbox (2.442pt too wide) in paragraph at lines 905--905
 \T1/lmtt/m/n/12 lmstudio . ai / docs / developer / openai -[] compat / structured -[] output$\T1/lmr/m/n/12 . 
  []
 
 
-Overfull \hbox (20.16592pt too wide) in paragraph at lines 903--903
+Overfull \hbox (20.16592pt too wide) in paragraph at lines 905--905
 []\T1/lmr/m/n/12 Mozilla De-ve-lo-per Ne-twork. \T1/lmr/m/it/12 The HTML vi-deo ele-ment\T1/lmr/m/n/12 . [do-st¦p: 13.12.2026].
  []
 
 
-Overfull \hbox (5.7397pt too wide) in paragraph at lines 903--903
+Overfull \hbox (5.7397pt too wide) in paragraph at lines 905--905
 []\T1/lmr/m/n/12 WhisperX Con-tri-bu-tors. \T1/lmr/m/it/12 Whi-sperX Do-cu-men-ta-tion\T1/lmr/m/n/12 . [do-st¦p: 14.12.2026].
  []
 
-[39] (main.aux)
+[40] (main.aux)
  ***********
 LaTeX2e <2025-11-01>
 L3 programming layer <2025-12-24>
@@ -939,15 +939,15 @@ Package logreq Info: Writing requests to 'main.run.xml'.
 Here is how much of TeX's memory you used:
  24871 strings out of 467871
  496094 string characters out of 5418375
- 1369802 words of memory out of 5000000
+ 1369801 words of memory out of 5000000
  53375 multiletter control sequences out of 15000+600000
  687083 words of font info for 73 fonts, out of 8000000 for 9000
  1141 hyphenation exceptions out of 8191
  84i,10n,94p,764b,1931s stack positions out of 10000i,1000n,20000p,200000b,200000s
 <C:/Users/kamil/AppData/Local/Programs/MiKTeX/fonts/type1/public/lm/lmbx12.pfb><C:/Users/kamil/AppData/Local/Programs/MiKTeX/fonts/type1/public/lm/lmcsc10.pfb><C:/Users/kamil/AppData/Local/Programs/MiKTeX/fonts/type1/public/lm/lmex10.pfb><C:/Users/kamil/AppData/Local/Programs/MiKTeX/fonts/type1/public/lm/lmmi12.pfb><C:/Users/kamil/AppData/Local/Programs/MiKTeX/fonts/type1/public/lm/lmmi8.pfb><C:/Users/kamil/AppData/Local/Programs/MiKTeX/fonts/type1/public/lm/lmr10.pfb><C:/Users/kamil/AppData/Local/Programs/MiKTeX/fonts/type1/public/lm/lmr12.pfb><C:/Users/kamil/AppData/Local/Programs/MiKTeX/fonts/type1/public/lm/lmr6.pfb><C:/Users/kamil/AppData/Local/Programs/MiKTeX/fonts/type1/public/lm/lmr8.pfb><C:/Users/kamil/AppData/Local/Programs/MiKTeX/fonts/type1/public/lm/lmri12.pfb><C:/Users/kamil/AppData/Local/Programs/MiKTeX/fonts/type1/public/lm/lmss10.pfb><C:/Users/kamil/AppData/Local/Programs/MiKTeX/fonts/type1/public/lm/lmssbx10.pfb><C:/Users/kamil/AppData/Local/Programs/MiKTeX/fonts/type1/public/lm/lmsy10.pfb><C:/Users/kamil/AppData/Local/Programs/MiKTeX/fonts/type1/public/lm/lmsy8.pfb><C:/Users/kamil/AppData/Local/Programs/MiKTeX/fonts/type1/public/lm/lmtk10.pfb><C:/Users/kamil/AppData/Local/Programs/MiKTeX/fonts/type1/public/lm/lmtt10.pfb><C:/Users/kamil/AppData/Local/Programs/MiKTeX/fonts/type1/public/lm/lmtt12.pfb>
-Output written on main.pdf (40 pages, 4711907 bytes).
+Output written on main.pdf (41 pages, 4714258 bytes).
 PDF statistics:
- 265 PDF objects out of 1000 (max. 8388607)
+ 268 PDF objects out of 1000 (max. 8388607)
  0 named destinations out of 1000 (max. 500000)
  98 words of extra memory for PDF output out of 10000 (max. 10000000)
 
